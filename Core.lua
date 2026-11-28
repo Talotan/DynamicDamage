@@ -518,6 +518,8 @@ SlashCmdList.DYNAMICDAMAGE = function(msg)
     elseif cmd == "frame" and arg ~= "" then
         local name = msg:match("^%S+%s+(%S+)") -- keep the original case
         if ns.SetFrame(name) then say("attached to " .. name) else say("no frame named " .. name) end
+    elseif cmd == "probe" and ns.Probe then -- development builds only (dev/Probe.lua)
+        ns.Probe(arg)
     elseif cmd == "pick" then -- the frame picker panel (Popups.lua); not in the options
         if ns.Pick then ns.Pick() end
     else

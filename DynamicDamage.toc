@@ -10,6 +10,9 @@
 Templates.xml
 logic/Place.lua
 Fx.lua
+#@do-not-package@
+dev/Probe.lua
+#@end-do-not-package@
 Schools.lua
 Core.lua
 Numbers.lua

@@ -451,6 +451,21 @@ function RUN(chunks)
   for _, c in ipairs({"test fire big","test frost burst","log","test bogus","frame PlayerFrame","frame Nope","pick","help","shadowstyle tentacles","shadowstyle bogus","shadowstyle grip","froststyle shatter","froststyle snow","froststyle bogus"}) do SlashCmdList.DYNAMICDAMAGE(c) end
   assert(DynamicDamageDB.shadowStyle == "grip" and DynamicDamageDB.frostStyle == "shatter", "style slash")
   DynamicDamage_OnAddonCompartmentClick()
+  -- the development probe: reads a suite's frame, survives secret values and missing methods, saves under a label
+  local suite = CreateFrame("Frame", "FlareUI_UF_Player")
+  suite.Health = CreateFrame("StatusBar")
+  suite.Health.GetLeft = function() return "SECRET" end
+  suite.Health.GetObjectType = function() return "StatusBar" end
+  suite.Portrait = newTex()
+  suite.GetObjectType = function() return "Frame" end
+  SlashCmdList.DYNAMICDAMAGE("probe Unit")
+  local dump = table.concat(DynamicDamageDB.probe.unit, string.char(10))
+  assert(dump:find("== FlareUI_UF_Player", 1, true) and dump:find("Health type=StatusBar", 1, true)
+    and dump:find("rect=secret", 1, true) and not dump:find("failed:", 1, true)
+    and not dump:find("stopped:", 1, true), "probe: " .. dump)
+  SlashCmdList.DYNAMICDAMAGE("probe")
+  assert(DynamicDamageDB.probe["flare-unknown"], "probe auto label")
+  _G.FlareUI_UF_Player, DynamicDamageDB.probe = nil, nil
   -- 0.13 ---------------------------------------------------------------------------------------------------
   local junk = { off = 5, frostStyle = "junk", shadowStyle = 2, numSize = "big", duration = 99 }
   ns.sanitise(junk)
