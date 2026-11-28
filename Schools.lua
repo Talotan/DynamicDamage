@@ -767,7 +767,8 @@ school({
 -- Arcane: one arcane missile per hit curves in and strikes the portrait, as the spell's ticks do: never a formation.
 -- Smooth pink-violet light (no jagged arcs: those read as lightning, which is nature's): as it lands, light closes in
 -- from the portrait's rim onto the face (holy's ring blows outward; arcane's falls in), the face flares, motes fly. The
--- hit's flash and number wait for the missile to land (OnHit). While it lingers the glow breathes.
+-- hit's flash and number wait for the missile to land (OnHit); the bar flash doesn't, as health has already dropped.
+-- While it lingers the glow breathes.
 
 local ARRIVE = 0.24 -- effect seconds from the missile's launch to it landing
 -- its path in P: start, bend, end (art coords). It starts half a portrait outside the ring, so it doesn't pull the eye
@@ -849,11 +850,11 @@ school({
         else
             s.shock:Hide(); s.shockDark:Hide()
         end
-        -- the bar flash: one pulse per missile, landing with it and decaying like the hit tick (Bar flash option)
+        -- the bar flash: one pulse as the damage arrives, decaying like the hit tick (Bar flash option)
         s.blink:ClearAllPoints()
         s.blink:SetPoint("RIGHT", fx.fill, "RIGHT", 0, 0)
         s.blink:SetSize(4 * B, B)
-        local pulse = (ns.db.barFlash and hit >= 0 and hit < 0.45) and fx.exp(-hit / 0.15) or 0
+        local pulse = (ns.db.barFlash and age < 0.45) and fx.exp(-age / 0.15) or 0
         show(s.blink, 0.5 * s.amp * pulse, 0.8, 0.55, 1)
     end,
     emit = {

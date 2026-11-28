@@ -6,9 +6,9 @@
 -- this file (the driver, events, slash commands), Numbers.lua (hit numbers on the portrait), CombatGlow.lua (hides
 -- the frame's own red glow), Options.lua (the window and its Settings copy), Popups.lua (the /dd pick and Test all
 -- panels), Minimap.lua.
--- Every hit: a short light tick at the fill end (where HP just dropped). The school then lingers: one halo around
--- the whole frame (Glow), its own animated art and particles (Effects), and a soft shade underneath so both stay
--- readable on bright or busy ground.
+-- Every hit: the school lingers: one halo around the whole frame (Glow), its own animated art and particles (Effects),
+-- and a soft shade underneath so both stay readable on bright or busy ground. With Bar flash on, a short light tick
+-- also marks the fill end, where HP just dropped.
 
 local _, ns = ...
 local fx, SCHOOLS = ns.fx, ns.SCHOOLS
@@ -16,7 +16,7 @@ local fx, SCHOOLS = ns.fx, ns.SCHOOLS
 local SCHEMA = 1 -- bump with one migration step in sanitise() once a released save needs changing
 local DEFAULTS = {
     frame = "PlayerFrame", strength = 1, duration = 1, meleePulse = 0.9, minimap = true, minimapAngle = 200,
-    style = "both", frostStyle = "ice", shadowStyle = "corruption", meleeSlash = true, barFlash = true,
+    style = "both", frostStyle = "ice", shadowStyle = "corruption", meleeSlash = true, barFlash = false,
     frameLook = "auto", hideCombatGlow = true,
     -- the dark backdrop behind the frame: on, whether it stays between hits, and how strong (1 = 100%)
     shade = true, shadeAlways = true, shadeStrength = 1,
@@ -131,7 +131,7 @@ local function step(dt)
         local age, sdt = (now - s.flashAt) * tempo, dt * tempo -- school time
         if visible and busyOf(s, now) then
             local I = (s.heat > 0 and s.rank <= T.MAX_LINGER) and (s.heat ^ 0.7) or 0
-            -- the flash waits for a projectile to land; in flight only a low glow
+            -- the hit flash waits for a projectile to land; in flight only a low glow
             local hitAge = age - s.beat * tempo
             if hitAge < 0 then I = min(I, s.preHeat ^ 0.7) end
             local F = hitAge < 0 and T.IN_FLIGHT * s.amp
@@ -140,8 +140,9 @@ local function step(dt)
             s.tick:ClearAllPoints()
             s.tick:SetPoint("CENTER", fx.fill, "RIGHT", 0, 0)
             s.tick:SetSize(3 * B, B)
-            -- the bar flash: one pulse as the hit lands (nothing while a projectile is still flying)
-            show(s.tick, (db.barFlash and hitAge >= 0) and 0.7 * F or 0, c[1], c[2], c[3])
+            -- the bar flash: one pulse as the damage arrives (health drops then, even while a projectile still flies)
+            local tick = (db.barFlash and age < T.FLASH_END) and s.amp * exp(-age / T.FLASH_TAU) or 0
+            show(s.tick, 0.7 * tick, c[1], c[2], c[3])
             local bigAge = now - s.bigAt
             if bigAge < 0.5 then
                 centre(s.big, fx.pf, "CENTER", 0, 0, P * (1 + 0.15 * easeOut(bigAge / 0.3)))
@@ -293,7 +294,7 @@ local function hit(s, amp, big)
     if now - s.flashAt > T.COALESCE then
         s.flashAt, s.amp = now, amp
         -- a projectile school (arcane's missiles, frost's frostbolt) picks this hit's look and says how long until
-        -- it lands (real seconds): the flash and the number wait for it
+        -- it lands (real seconds): the hit flash and the number wait for it (the bar flash doesn't)
         s.beat = s.OnHit and s:OnHit() or 0
         s.preHeat = s.heat -- what lingered before it: all that shows until a projectile lands
     else

@@ -423,7 +423,7 @@ function RUN(chunks)
   ns.sanitise(junk)
   assert(type(junk.off) == "table" and junk.frostStyle == "ice" and junk.shadowStyle == "corruption"
     and junk.numSize == 20 and junk.duration == 2 and junk.schema == 1, "junk values sanitised")
-  assert(junk.barFlash == true and junk.shadeAlways == true and junk.shadeStrength == 1 and junk.numScroll == true
+  assert(junk.barFlash == false and junk.shadeAlways == true and junk.shadeStrength == 1 and junk.numScroll == true
     and junk.numColours == true, "0.13 defaults")
   local d = DynamicDamageDB
   d.style, d.frostStyle, d.shadowStyle, d.shade, d.shadeAlways, d.duration = "both", "ice", "corruption", true, false, 1
@@ -469,7 +469,8 @@ function RUN(chunks)
   ns.Test("fire") numberFrames()
   assert(PLAYS == before + 1, "Scrolling on does not rise")
   run()
-  -- the bar flash: one pulse per hit (arcane and frost too: nothing while the projectile flies), and it can be off
+  -- the bar flash: off by default; on, one pulse per hit, showing on the first frame even while arcane's missile or
+  -- a frostbolt is still in flight, and never again as it lands
   local function find(name)
     local out = {}
     for _, t in ipairs(TEXTURES) do if type(t.file) == "string" and t.file:find(name, 1, true) then out[#out + 1] = t end end
@@ -478,7 +479,7 @@ function RUN(chunks)
   local blinks, ticks = find("dd-blink"), find("dd-tick")
   assert(#blinks == 1 and #ticks == 7, "flash textures " .. #blinks .. " " .. #ticks)
   local function pulses(list)
-    local rises, last = 0, 0
+    local rises, last, first = 0, 0, nil
     for i = 1, 90 do
       now = now + 1/60
       if front.scripts.OnUpdate then front.scripts.OnUpdate(front, 1/60) end
@@ -486,15 +487,16 @@ function RUN(chunks)
       for _, t in ipairs(list) do if t.v then a = math.max(a, t.a) end end
       if a > last + 0.02 then rises = rises + 1 end
       last = a
+      first = first or a
     end
-    return rises
+    return rises, first
   end
-  ns.Test("arcane")
-  assert(pulses(blinks) == 1, "arcane blink is not one pulse")
-  run()
-  ns.Test("arcane")
-  assert(pulses(ticks) == 1, "arcane tick is not one pulse")
-  run()
+  local function onePulse(name, list, key, look)
+    ns.Test(key, false, look)
+    local rises, first = pulses(list)
+    assert(rises == 1 and first > 0.2, name .. ": " .. rises .. " pulses, first frame " .. first)
+    run()
+  end
   d.barFlash = false
   ns.Test("arcane")
   assert(pulses(blinks) == 0, "Bar flash off still blinks")
@@ -503,6 +505,12 @@ function RUN(chunks)
   assert(pulses(ticks) == 0, "Bar flash off still ticks")
   run()
   d.barFlash = true
+  onePulse("arcane blink", blinks, "arcane")
+  onePulse("arcane tick", ticks, "arcane")
+  onePulse("frostbolt tick", ticks, "frost", "bolt")
+  onePulse("frost strike tick", ticks, "frost", "slash")
+  onePulse("fire tick", ticks, "fire")
+  d.barFlash = false
   -- nature's drips never reach above the frame's lower edge (dd-drip's point is 0.406 h above its centre), fall only
   -- a short way, stay solid for the first part of the fall and are gone soon after (1.3 t^2 P: t 0.45 and 0.6)
   local drips, highest, drawn = find("dd-drip"), -1e9, 0
