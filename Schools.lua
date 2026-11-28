@@ -402,9 +402,11 @@ school({
           blend = "BLEND", at = "portrait", r = 0.4, arc = { 0.5 * pi, 1.5 * pi }, radial = 1.4, grav = 3, spinr = 6,
           rows = 4, env = "fade", color = { 0.35, 0.45, 0.08 } },
         -- poison drips off the frame's underside: each bead hangs from the lower edge (never up over the mana bar),
-        -- then falls away. tip: dd-drip's point is 6 of its 64 rows down (tools/make_textures.py)
-        { file = "dd-drip.tga", n = 8, rate = 1.5, burst = 4, life = 1.2, w = 0.13, h = 0.24, alpha = 1,
-          blend = "BLEND", at = "bottom", hang = 0.35, tip = 0.406, grav = 2.6, env = "drip", color = { 1, 1, 1 } },
+        -- then falls a short way: solid until `full` seconds of fall, gone by `gone` (about 0.26 and 0.47 P down).
+        -- tip: dd-drip's point is 6 of its 64 rows down (tools/make_textures.py)
+        { file = "dd-drip.tga", n = 8, rate = 1.5, burst = 4, w = 0.13, h = 0.24, alpha = 1, blend = "BLEND",
+          at = "bottom", hang = 0.35, full = 0.45, gone = 0.6, tip = 0.406, grav = 2.6, env = "drip",
+          color = { 1, 1, 1 } },
         { file = "dd-glow.tga", n = 6, rate = 2, burst = 1, life = 1.6, w = 0.09, h = 0.09, alpha = 0.55,
           at = "top", y0 = 0.05, vy = 0.3, sway = 0.1, color = { 0.55, 0.7, 0.15 } },
     },

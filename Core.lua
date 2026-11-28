@@ -19,7 +19,7 @@ local DEFAULTS = {
     style = "both", frostStyle = "ice", shadowStyle = "corruption", meleeSlash = true, barFlash = true,
     frameLook = "auto", hideCombatGlow = true,
     -- the dark backdrop behind the frame: on, whether it stays between hits, and how strong (1 = 100%)
-    shade = true, shadeAlways = false, shadeStrength = 1,
+    shade = true, shadeAlways = true, shadeStrength = 1,
     -- hit numbers on the portrait (Numbers.lua); numFont is a name (the client's fonts, or LibSharedMedia's)
     numbers = true, numFont = "Friz Quadrata", numSize = 20, numOutline = "THICKOUTLINE", numScroll = true,
     numColours = true,
@@ -54,6 +54,14 @@ local secret = fx.secret
 local show, centre, lin, easeOut = fx.show, fx.centre, fx.lin, fx.easeOut
 
 local function say(msg) print("|cffff8030Dynamic Damage|r: " .. msg) end
+
+-- a client template or atlas we expected isn't there: say so once, then carry on with the fallback
+local missed = {}
+function ns.missing(what)
+    if missed[what] then return end
+    missed[what] = true
+    say(what .. " is missing on this client, using a plain stand-in")
+end
 
 local function safeResolve()
     local ok, res = pcall(fx.resolve, db and db.frame, db and db.frameLook)
@@ -212,16 +220,37 @@ end
 local function restTick()
     if root:GetScript("OnUpdate") then return end
     ticks = ticks + 1
-    -- every 2 s, re-anchor: a frame replacement may have laid out (or resized) after login
-    if not fx.target or ticks % 8 == 0 then safeResolve() end
+    -- every 2 s, re-anchor: a frame replacement may have laid out (or resized) after login; every tick while what we
+    -- measured was only a stand-in
+    if not fx.target or fx.geo.provisional or ticks % 8 == 0 then safeResolve() end
     restNow()
+end
+
+-- Measure the frame again and redraw a resting shade. A hit that is playing keeps its anchors: the next one from idle
+-- measures for itself.
+local function refit()
+    if not db or root:GetScript("OnUpdate") then return end
+    safeResolve()
+    restNow()
+end
+
+-- refit on the next frame: whatever is laying the frame out (login, Edit Mode, a UI scale change) has finished by then
+local refitQueued = false
+local function refitSoon()
+    if refitQueued then return end
+    refitQueued = true
+    C_Timer.After(0, function()
+        refitQueued = false
+        local ok, err = pcall(refit)
+        if not ok and not ns.restWarned then ns.restWarned = true; say("shade error: " .. tostring(err)) end
+    end)
 end
 
 -- the Intensity slider: show the shade at its new strength for a moment, whether or not it stays on
 local previewToken = 0
 function ns.PreviewShade()
     if not (db and db.shade) or root:GetScript("OnUpdate") then return end
-    if not fx.target then safeResolve() end
+    safeResolve()
     if not frameSeen() then return end
     fx.shadeGain = db.shadeStrength
     root:Show()
@@ -237,8 +266,12 @@ end
 function ns.UpdateShade()
     if not db then return end
     local want = db.shade and db.shadeAlways
+    if want and not root:GetScript("OnUpdate") then
+        -- measure afresh every time it's switched on: what was resolved earlier may predate the frame's layout
+        safeResolve()
+        if fx.geo.provisional then refitSoon() end
+    end
     if want and not ticker then
-        if not fx.target then safeResolve() end
         ticker = C_Timer.NewTicker(0.25, function()
             local ok, err = pcall(restTick)
             if not ok and not ns.restWarned then ns.restWarned = true; say("shade error: " .. tostring(err)) end
@@ -406,6 +439,11 @@ local function onCombat(unit, action, flag, amount, smask)
     number(action, flag, amount, smask, delay)
 end
 
+-- the frame may move or resize: measure again
+local LAYOUT_EVENTS = {
+    "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED",
+}
+
 local ev = CreateFrame("Frame")
 ev:RegisterEvent("PLAYER_LOGIN")
 ev:SetScript("OnEvent", function(_, event, ...)
@@ -419,8 +457,14 @@ ev:SetScript("OnEvent", function(_, event, ...)
             local ok, err = pcall(fn)
             if not ok then say(tostring(err)) end
         end
+        for _, name in ipairs(LAYOUT_EVENTS) do pcall(ev.RegisterEvent, ev, name) end
         safeResolve()
         pcall(ns.UpdateShade)
+        refitSoon() -- a frame replacement may build its bars at this same login, after us
+        return
+    end
+    if event ~= "UNIT_COMBAT" then
+        refitSoon()
         return
     end
     local ok, err = pcall(onCombat, ...)

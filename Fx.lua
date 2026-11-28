@@ -112,7 +112,7 @@ fx.bfc = bfc
 -- frame, else bt), all measured down from the art's top. inner: the face window (P). bx, by, br: the level badge
 -- (P, from the portrait's centre, y up); badgeFrom: "measured" or "assumed". profile: which look (PROFILES).
 local geo = { P = 0, B = 0, W = 0, A = 0, H = 0, bt = 0, bb = 0, mb = 0, tt = 0, inner = 0.8, vineIn = 0,
-    bx = -0.34, by = -0.35, br = 0.18, badgeFrom = "assumed", profile = "easyframes" }
+    bx = -0.34, by = -0.35, br = 0.18, badgeFrom = "assumed", profile = "easyframes", provisional = false }
 fx.geo = geo
 fx.fill = fallbackFill
 fx.target = nil
@@ -234,6 +234,10 @@ function fx.resolve(frameName, forceLook)
     local l, top = num(pf:GetLeft()), num(pf:GetTop())
     local r = hasBar and b.GetRight and num(b:GetRight()) -- the bar itself, not the fill
     geo.A = (l and r and r > l) and (r - l) or max(40, P * 4)
+    -- not laid out yet (at login, or a replacement still building): these sizes are stand-ins, so Core measures again
+    local noPortrait = (p and p.GetWidth and not (pw and pw > 4)) and true or false
+    geo.provisional = noPortrait or not (l and top) or ((hasBar and not (r and l and r > l)) and true or false)
+    fx.portrait, fx.barBox = p, hasBar and b or nil
     geo.H = P
     local bt = hasBar and b.GetTop and num(b:GetTop())
     local bb = hasBar and b.GetBottom and num(b:GetBottom())
@@ -321,8 +325,8 @@ function fx.describeGeo()
     local P = geo.P
     local function u(v) return P > 0 and string.format("%.2f", v / P) or "-" end
     return string.format("%s, P %.1f, window %.2f, top %s, bar %s-%s, mana bottom %s, bar end %s, "
-        .. "badge %.2f,%.2f r%.2f (%s)", geo.profile, P, geo.inner, u(geo.tt), u(geo.bt), u(geo.bb), u(geo.mb),
-        u(geo.A), geo.bx, geo.by, geo.br, geo.badgeFrom)
+        .. "badge %.2f,%.2f r%.2f (%s)%s", geo.profile, P, geo.inner, u(geo.tt), u(geo.bt), u(geo.bb), u(geo.mb),
+        u(geo.A), geo.bx, geo.by, geo.br, geo.badgeFrom, geo.provisional and ", not laid out yet" or "")
 end
 
 -- `/dd layers`: what the frame and our holders are on, for a bug report
@@ -545,7 +549,8 @@ function fx.hideShade() shade:Hide(); shadeLevel, sr, sg, sb = 0, 0, 0, 0 end
 --   styles = a set of them), variant (only when the school's current hit has that s.variant: frost's bolt or slash),
 --   delay (the hit's burst waits this long: a shatter after the freeze, sparks when the bolt lands),
 --   hang (a drop: it swells for `hang` seconds with its tip held where it spawned, then falls; `tip` is the share of
---   the texture's height from its centre up to that tip, so nothing of it ever sits above the spawn point).
+--   the texture's height from its centre up to that tip, so nothing of it ever sits above the spawn point. Its life
+--   ends with the fall, not by `life`: solid until `full` seconds of fall, gone by `gone`).
 -- All times are school seconds (see `tempo` in Core.lua).
 
 function fx.buildEmitters(s, emit)
@@ -609,19 +614,28 @@ local function spawn(p, e, P, A)
     p.sc = 0.7 + 0.6 * random()
     if e.at ~= "orbit" and e.at ~= "portrait" then p.ph = random() * 2 * pi end
     p.spin = (e.spin or 0) + (e.spinr or 0) * (2 * random() - 1)
-    p.age, p.life = 0, e.life * (0.8 + 0.4 * random())
-    if e.hang then p.hang = e.hang * (0.6 + 0.9 * random()) end -- beads let go one by one, not in step
+    p.age = 0
+    if e.hang then
+        p.hang = e.hang * (0.6 + 0.9 * random()) -- beads let go one by one, not in step
+        p.life = p.hang + e.gone
+    else
+        p.life = e.life * (0.8 + 0.4 * random())
+    end
     if e.rows then
         local row = random(e.rows)
         p.t:SetTexCoord(0, 1, (row - 1) / e.rows, row / e.rows)
     end
 end
 
-local function envelope(e, k, age)
+local function envelope(p, k, age)
+    local e = p.e
     local env = e.env
     if env == "fade" then return min(1, age / 0.05) * (1 - k) end
     if env == "flash" then return k < 0.15 and k / 0.15 or (1 - k) / 0.85 end
-    if env == "drip" then return k < 0.15 and k / 0.15 or (k < 0.65 and 1 or (1 - k) / 0.35) end
+    if env == "drip" then -- in as it swells; the fade follows the fall, since every drop hangs its own while
+        local fall = age - p.hang
+        return min(1, age / 0.18) * (fall <= e.full and 1 or max(0, (e.gone - fall) / (e.gone - e.full)))
+    end
     return sin(k * pi)
 end
 
@@ -681,7 +695,7 @@ function fx.drawParticles(s, I, dt, style)
                 p.t:SetRotation(p.ph + age * p.spin)
             end
             local c = e.color
-            show(p.t, e.alpha * envelope(e, k, age), c[1], c[2], c[3])
+            show(p.t, e.alpha * envelope(p, k, age), c[1], c[2], c[3])
             alive = alive + 1
         else
             p.t:Hide()

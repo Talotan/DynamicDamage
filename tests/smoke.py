@@ -45,7 +45,7 @@ local function newTex()
   t.Hide = function(s) if s.v then shown = shown - 1 end s.v = false end
   t.SetTexture = function(s, f) s.file = f end
   t.SetAlpha = function(s, a) s.a = a end
-  t.SetPoint = function(s, _, _, _, _, y) s.py = y end
+  t.SetPoint = function(s, _, _, _, x, y) s.px, s.py = x, y end
   t.SetSize = function(s, w, h) s.w, s.h = w, h end
   t.SetVertexColor = function(s, r, g, b) s.r, s.g, s.b = r, g, b end
   TEXTURES[#TEXTURES + 1] = t
@@ -140,6 +140,16 @@ function RUN(chunks)
   assert(type(d.off) == "table" and next(d.off) == nil, "every school on")
   assert(d.style == "both" and d.frostStyle == "ice" and d.shade == true and d.strength == 3 and d.schema == 1, "defaults")
   assert(d.duration == 1 and d.shadowStyle == "corruption" and d.meleePulse == 0.9 and d.meleeSlash == true, "new defaults")
+  -- a clean save starts with the shade on and staying: ticker running, drawn, and the layout events watched
+  assert(d.shadeAlways == true and #TICKERS == 1 and TICKERS[1].live, "Always on is not the default")
+  local resting = false
+  for _, t in ipairs(TEXTURES) do
+    if t.v and type(t.file) == "string" and t.file:find("dd%-shade") then resting = true end
+  end
+  assert(resting and _G.DynamicDamageRoot:IsShown() and not _G.DynamicDamageRoot.scripts.OnUpdate, "no shade at login")
+  for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "EDIT_MODE_LAYOUTS_UPDATED", "UI_SCALE_CHANGED", "DISPLAY_SIZE_CHANGED" }) do
+    assert(ev.ev[e], "not watching " .. e)
+  end
   local geo = ns.fx.geo
   assert(geo.mb == (EASY and 28 or 24 + 0.06 * 60) and geo.mb > geo.bb, "frame bottom from the mana bar: " .. tostring(geo.mb))
   -- the frame look: EasyFrames keeps its numbers; Blizzard's uses the container, the name box top, the real badge
@@ -388,7 +398,7 @@ function RUN(chunks)
   ns.sanitise(junk)
   assert(type(junk.off) == "table" and junk.frostStyle == "ice" and junk.shadowStyle == "corruption"
     and junk.numSize == 20 and junk.duration == 2 and junk.schema == 1, "junk values sanitised")
-  assert(junk.barFlash == true and junk.shadeAlways == false and junk.shadeStrength == 1 and junk.numScroll == true
+  assert(junk.barFlash == true and junk.shadeAlways == true and junk.shadeStrength == 1 and junk.numScroll == true
     and junk.numColours == true, "0.13 defaults")
   local d = DynamicDamageDB
   d.style, d.frostStyle, d.shadowStyle, d.shade, d.shadeAlways, d.duration = "both", "ice", "corruption", true, false, 1
@@ -468,18 +478,81 @@ function RUN(chunks)
   assert(pulses(ticks) == 0, "Bar flash off still ticks")
   run()
   d.barFlash = true
-  -- nature's drips never reach above the frame's lower edge (dd-drip's point is 0.406 h above its centre)
+  -- nature's drips never reach above the frame's lower edge (dd-drip's point is 0.406 h above its centre), fall only
+  -- a short way, stay solid for the first part of the fall and are gone soon after (1.3 t^2 P: t 0.45 and 0.6)
   local drips, highest, drawn = find("dd-drip"), -1e9, 0
+  local deepest, solid, faded, P = 0, 0, 0, ns.fx.geo.P
   assert(#drips == 8, "drip textures " .. #drips)
-  ns.Test("nature")
-  for i = 1, 240 do
-    now = now + 1/60
-    if not front.scripts.OnUpdate then break end
-    front.scripts.OnUpdate(front, 1/60)
-    for _, t in ipairs(drips) do if t.v then drawn = drawn + 1 highest = math.max(highest, t.py + 0.406 * t.h) end end
+  for _ = 1, 6 do
+    ns.Test("nature")
+    for i = 1, 240 do
+      now = now + 1/60
+      if not front.scripts.OnUpdate then break end
+      front.scripts.OnUpdate(front, 1/60)
+      for _, t in ipairs(drips) do
+        if t.v then
+          drawn = drawn + 1
+          local tip = t.py + 0.406 * t.h
+          highest = math.max(highest, tip)
+          local fall = (ns.fx.botY(t.px) - tip) / P
+          deepest = math.max(deepest, fall)
+          if fall > 0.05 and fall < 0.25 then
+            assert(t.a == 1, "a drip faded early: " .. t.a .. " at " .. fall)
+            solid = solid + 1
+          elseif fall > 0.36 then
+            assert(t.a < 1, "a drip still solid at " .. fall)
+            faded = faded + 1
+          end
+        end
+      end
+    end
+    run()
   end
   assert(drawn > 0 and highest <= -ns.fx.geo.mb + 0.001, "drips reach " .. highest .. " above " .. -ns.fx.geo.mb)
+  assert(deepest <= 1.3 * 0.6 ^ 2 + 0.005 and solid > 0 and faded > 0,
+    "drip fall " .. deepest .. ", solid " .. solid .. ", faded " .. faded)
   run()
+  -- the shade bug: measured before the bar was laid out (its right edge unreadable), then switched on
+  local bar = EASY and PlayerFrame.EasyFrames.healthbar or hbc
+  local realRight, width = bar.GetRight, nil
+  local function unlaid() bar.GetRight = function() return nil end end
+  local function laid() bar.GetRight = realRight end
+  ns.fx.art.SetWidth = function(_, w) width = w end
+  local function runTimers() local due = timers timers = {} for _, t in ipairs(due) do t() end end
+  local function off() d.shadeAlways = false ns.UpdateShade() runTimers() end
+  runTimers() run() -- leftover x5 timers from above would start hits in the middle of this
+  off()
+  unlaid() ns.resolve()
+  assert(ns.fx.geo.provisional and width == 240, "stand-in width " .. tostring(width))
+  laid() d.shadeAlways = true ns.UpdateShade()
+  assert(not ns.fx.geo.provisional and width == 200, "switching it on kept the stale width " .. tostring(width))
+  -- still not laid out when switched on: the next frame, the ticker and a layout event each put it right
+  local retry = {
+    { "next frame", false, runTimers },
+    { "ticker", true, function() TICKERS[#TICKERS].f() end },
+    { "layout event", true, function() ev.scripts.OnEvent(ev, "EDIT_MODE_LAYOUTS_UPDATED") runTimers() end },
+  }
+  for _, case in ipairs(retry) do
+    local how, spendNextFrame, go = case[1], case[2], case[3]
+    off()
+    unlaid() d.shadeAlways = true ns.UpdateShade()
+    assert(width == 240, how .. ": expected the stand-in first, got " .. tostring(width))
+    if spendNextFrame then runTimers() assert(width == 240, how .. ": still not laid out") end
+    laid() go()
+    assert(width == 200 and not ns.fx.geo.provisional, how .. " did not correct it: " .. tostring(width))
+  end
+  -- the login path: nothing laid out at PLAYER_LOGIN, laid out by the next frame
+  off()
+  d.shadeAlways = true
+  unlaid() ev.scripts.OnEvent(ev, "PLAYER_LOGIN")
+  laid() runTimers()
+  assert(width == 200, "login kept the stand-in width " .. tostring(width))
+  -- a hit playing: a layout event leaves its anchors alone
+  ns.Test("fire") width = nil
+  ev.scripts.OnEvent(ev, "UI_SCALE_CHANGED") runTimers()
+  assert(width == nil, "re-anchored in the middle of a hit")
+  run()
+  off()
   -- Always on: the shade stays at rest with no OnUpdate, follows the intensity and the frame, and goes when off
   local shade = find("dd-shade")[1]
   d.shadeAlways = true ns.UpdateShade()

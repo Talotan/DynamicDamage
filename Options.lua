@@ -366,7 +366,7 @@ local function frameSection(col, y)
         if ns.UpdateShade then ns.UpdateShade() end
     end)
     y = y - 22
-    note(col, "Using another frame addon? Pick the closest look.", LABEL_X, y - 2)
+    note(col, "Using another frame addon? Pick the closest silhouette.", LABEL_X, y - 2)
     y = y - ROW + 2
     checkRow(col, y, "Hide combat glow", "hideCombatGlow", "the frame's red pulse and threat glow", function()
         if ns.UpdateCombatGlow then ns.UpdateCombatGlow() end
