@@ -2,8 +2,8 @@
 -- Dynamic Damage options. The same controls in two places: a small movable window (so the player frame stays visible
 -- while testing; the minimap button, the compartment and /dd open it) and a copy in the game's Settings, under
 -- AddOns. Both are built from the same Forever widgets as XPOrbs' Settings page: MinimalSliderWithSteppers sliders,
--- a stepper dropdown, UICheckButtonTemplate ticks, UIPanelButtonTemplate buttons. The window lays the sections out in
--- two columns inside a ButtonFrameTemplate border; the Settings copy stacks them in one scrolling column. Every
+-- a stepper dropdown, SettingsCheckboxTemplate ticks, UIPanelButtonTemplate buttons. The window lays the sections out
+-- in two columns inside a ButtonFrameTemplate border; the Settings copy stacks them in one scrolling column. Every
 -- control refreshes both. The window closes when combat starts (it can be reopened, and closed, during the fight); it
 -- drags by the title bar only and can never stay stuck to the cursor.
 local _, ns = ...
@@ -11,6 +11,7 @@ local _, ns = ...
 local W, ROW = 420, 30 -- W: one column's width
 local NUM = ns.NUM
 local LABEL_X, CTRL_X = 24, 150
+local BOX_X = CTRL_X + 8 -- a tickbox's centre
 local NAMES = {
     physical = "Physical", holy = "Holy", fire = "Fire", nature = "Nature",
     frost = "Frost", shadow = "Shadow", arcane = "Arcane",
@@ -48,22 +49,66 @@ local function header(parent, str, y)
     return fs
 end
 
-local function hideTemplateText(btn)
+-- The Settings panel's own tickbox; else the same art on a plain CheckButton; else the old Classic box.
+local BOX = { normal = "checkbox-minimal", tick = "checkmark-minimal", off = "checkmark-minimal-disabled" }
+local BOX_W, BOX_H = 30, 29
+
+local function atlasBox(parent)
+    for _, name in pairs(BOX) do
+        local ok, info = pcall(function() return C_Texture.GetAtlasInfo(name) end)
+        if not (ok and info) then return end
+    end
+    local cb = CreateFrame("CheckButton", nil, parent)
+    cb:SetNormalAtlas(BOX.normal)
+    cb:SetPushedAtlas(BOX.normal)
+    local function part(name)
+        local t = cb:CreateTexture(nil, "ARTWORK")
+        t:SetAtlas(name)
+        t:SetAllPoints(cb)
+        return t
+    end
+    cb:SetCheckedTexture(part(BOX.tick))
+    cb:SetDisabledCheckedTexture(part(BOX.off))
+    return cb
+end
+
+local function newBox(parent)
+    local ok, cb = pcall(CreateFrame, "CheckButton", nil, parent, "SettingsCheckboxTemplate")
+    if ok and cb then
+        -- its hover scripts belong to a Settings row: a band across the row and the panel's tooltip
+        cb:SetScript("OnEnter", nil)
+        cb:SetScript("OnLeave", nil)
+        cb:SetSize(BOX_W, BOX_H)
+        return cb
+    end
+    ns.missing("SettingsCheckboxTemplate")
+    local made
+    made, cb = pcall(atlasBox, parent)
+    if made and cb then
+        cb:SetSize(BOX_W, BOX_H)
+        return cb
+    end
+    cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
+    cb:SetSize(24, 24)
     for _, k in ipairs({ "Text", "text" }) do
-        local fs = btn[k]
+        local fs = cb[k]
         if type(fs) == "table" and fs.Hide then
             if fs.SetText then fs:SetText("") end
             fs:Hide()
         end
     end
+    return cb
 end
 
+-- x is the box's centre
 local function check(parent, x, y, get, set)
-    local cb = CreateFrame("CheckButton", nil, parent, "UICheckButtonTemplate")
-    cb:SetSize(24, 24)
-    cb:SetPoint("LEFT", parent, "TOPLEFT", x, y)
-    hideTemplateText(cb)
-    cb:SetScript("OnClick", function(self) set(self:GetChecked() and true or false) end)
+    local cb = newBox(parent)
+    cb:SetPoint("CENTER", parent, "TOPLEFT", x, y)
+    cb:SetScript("OnClick", function(self)
+        local on = self:GetChecked() and true or false
+        sound(on and "IG_MAINMENU_OPTION_CHECKBOX_ON" or "IG_MAINMENU_OPTION_CHECKBOX_OFF")
+        set(on)
+    end)
     refreshers[#refreshers + 1] = function() cb:SetChecked(get() and true or false) end
     return cb
 end
@@ -79,7 +124,7 @@ end
 -- a ticked row: its name, the box, and a short note beside it
 local function checkRow(parent, y, text, key, hint, onSet)
     label(parent, text, LABEL_X, y)
-    check(parent, CTRL_X - 4, y, function() return ns.db[key] end, function(on)
+    check(parent, BOX_X, y, function() return ns.db[key] end, function(on)
         ns.db[key] = on
         if onSet then pcall(onSet, on) end
     end)
@@ -296,10 +341,10 @@ local function schoolsSection(col, y)
         local key, c = s.key, s.color
         local name = label(col, NAMES[key] or key, LABEL_X, y)
         name:SetTextColor(c[1] * 0.45 + 0.55, c[2] * 0.45 + 0.55, c[3] * 0.45 + 0.55)
-        check(col, CTRL_X - 4, y, function() return ns.IsEnabled(key) end, function(on) ns.SetEnabled(key, on) end)
+        check(col, BOX_X, y, function() return ns.IsEnabled(key) end, function(on) ns.SetEnabled(key, on) end)
         button(col, "Test", 72, CTRL_X + 60, y, function() ns.Test(key) end)
         button(col, "x5", 52, CTRL_X + 136, y, function() ns.TestBurst(key) end)
-        y = y - ROW + 2
+        y = y - ROW
     end
     y = y - 6
     button(col, "Test all", 110, LABEL_X - 4, y, function() ns.Test("all") end)
@@ -321,9 +366,9 @@ local function lookSection(col, y)
     sliderRow(col, y, "Melee pulse", "meleePulse", 0.4, 2, 0.9, seconds, "Reset to 0.9 s")
     y = y - ROW - 4
     checkRow(col, y, "Melee slash", "meleeSlash", "a red cut on each physical hit")
-    y = y - ROW + 2
+    y = y - ROW
     checkRow(col, y, "Bar flash", "barFlash", "a flash where your health just dropped")
-    y = y - ROW + 2
+    y = y - ROW
     dropdownRow(col, y, "Style", STYLE_CHOICES, "style")
     y = y - ROW - 2
     checkRow(col, y, "Minimap button", "minimap", nil, function()
@@ -337,7 +382,7 @@ local function shadeSection(col, y)
     header(col, "Background shade", y)
     y = y - 38
     checkRow(col, y, "Show", "shade", "darkens the ground behind the frame", apply)
-    y = y - ROW + 2
+    y = y - ROW
     checkRow(col, y, "Always on", "shadeAlways", "stays on between hits too", apply)
     y = y - ROW - 2
     sliderRow(col, y, "Intensity", "shadeStrength", 0.2, 2, 1, percent, "Reset to 100%", 0.1, function()
@@ -384,11 +429,11 @@ local function numbersSection(col, y)
     checkRow(col, y, "Show", "numbers", "on the portrait, in place of the frame's own", function()
         if ns.UpdateBlizzardNumbers then ns.UpdateBlizzardNumbers() end
     end)
-    y = y - ROW + 2
+    y = y - ROW
     checkRow(col, y, "Scrolling", "numScroll", "the number drifts upward", preview)
-    y = y - ROW + 2
+    y = y - ROW
     checkRow(col, y, "Colours", "numColours", "damage tinted by its school", preview)
-    y = y - ROW + 2
+    y = y - ROW
     dropdownRow(col, y, "Font", function() return ns.FontChoices and ns.FontChoices() or {} end, "numFont", preview)
     y = y - ROW - 2
     sliderRow(col, y, "Size", "numSize", NUM.SIZE_MIN, NUM.SIZE_MAX, NUM.SIZE_DEF,

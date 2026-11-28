@@ -1,11 +1,15 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import sys, os
-# usage: smoke.py <addon dir> [--easyframes]  (--easyframes: an EasyFrames health bar is present)
-# pytest runs both through test_smoke.py.
+# usage: smoke.py <addon dir> [--easyframes] [--no-template | --bare]
+#   --easyframes: an EasyFrames health bar is present
+#   --no-template: the client has no SettingsCheckboxTemplate; --bare: no client atlases either
+# pytest runs the combinations through test_smoke.py.
 EASY = '--easyframes' in sys.argv
+CLIENT = 'bare' if '--bare' in sys.argv else 'notemplate' if '--no-template' in sys.argv else 'native'
 from lupa.lua51 import LuaRuntime
 lua = LuaRuntime(unpack_returned_tuples=True)
-lua.globals().EASY = EASY  # the Lua below reads it
+lua.globals().EASY = EASY  # the Lua below reads these
+lua.globals().CLIENT = CLIENT
 lua.execute(r'''
 local now = 0
 function GetTime() return now end
@@ -19,7 +23,7 @@ function IsMouseButtonDown() return false end
 function UnitName() return "Sparkleshell Borer" end
 function CreateColor(r,g,b,a) return {r,g,b,a} end
 sounds = {}
-SOUNDKIT = { IG_CHARACTER_INFO_TAB = 3 }
+SOUNDKIT = { IG_CHARACTER_INFO_TAB = 3, IG_MAINMENU_OPTION_CHECKBOX_ON = 856, IG_MAINMENU_OPTION_CHECKBOX_OFF = 857 }
 function PlaySound(k) sounds[#sounds+1] = k end
 math.atan2 = math.atan2 or function(y,x) return math.atan(y,x) end
 bit = { band = function(a,b) local r,p=0,1 while a>0 and b>0 do if a%2==1 and b%2==1 then r=r+p end a=math.floor(a/2) b=math.floor(b/2) p=p*2 end return r end }
@@ -44,6 +48,7 @@ local function newTex()
   t.Show = function(s) if not s.v then shown = shown + 1 end s.v = true end
   t.Hide = function(s) if s.v then shown = shown - 1 end s.v = false end
   t.SetTexture = function(s, f) s.file = f end
+  t.SetAtlas = function(s, a) s.atlas = a end
   t.SetAlpha = function(s, a) s.a = a end
   t.SetPoint = function(s, _, _, _, x, y) s.px, s.py = x, y end
   t.SetSize = function(s, w, h) s.w, s.h = w, h end
@@ -54,6 +59,9 @@ end
 function CreateFrame(kind, name, parent, template)
   local f = obj({ scripts = {}, ev = {}, kind = kind, isShown = true, val = 0 })
   if template == "BrokenTemplate" then error("no template") end
+  if template == "SettingsCheckboxTemplate" and CLIENT ~= "native" then error("no template") end
+  f.template = template
+  f.SetStatusBarTexture = function(s, x) s.fillArt = x end
   f.CreateTexture = function() return newTex() end
   f.CreateMaskTexture = function() return obj({}) end
   -- anchoring to the health fill (or to a frame anchored to it) makes geometry secret
@@ -97,6 +105,7 @@ function CreateFrame(kind, name, parent, template)
   if name then _G[name] = f end
   return f
 end
+if CLIENT ~= "bare" then C_Texture = { GetAtlasInfo = function() return {} end } end
 UIParent = CreateFrame("Frame") PlayerFrame = CreateFrame("Frame", "PlayerFrame")
 PlayerFrame.portrait = newTex() PlayerFrame.portrait.GetCenter = function() return 100, 100 end
 local hb = CreateFrame("StatusBar") local fillTex = newTex() FILL_TEX = fillTex hb.GetStatusBarTexture = function() return fillTex end
@@ -184,6 +193,22 @@ function RUN(chunks)
   for _, f in ipairs(frames) do
     if f.kind == "Slider" then sliders = sliders + 1 f:SetValue(1.47) end
   end
+  local boxKind = { native = "SettingsCheckboxTemplate", bare = "UICheckButtonTemplate" }
+  for _, f in ipairs(frames) do
+    if f.kind == "CheckButton" then
+      assert(rawget(f, "template") == boxKind[CLIENT], "tickbox built from " .. tostring(rawget(f, "template")))
+      if CLIENT == "native" then assert(rawget(f, "scripts").OnEnter == nil, "the Settings row hover is still on") end
+    end
+  end
+  local heard = {}
+  for _, k in ipairs(sounds) do heard[k] = true end
+  assert(heard[856] and heard[857], "no tickbox sounds")
+  local function said(what)
+    local n = 0
+    for _, line in ipairs(out) do if line:find(what .. " is missing", 1, true) then n = n + 1 end end
+    return n
+  end
+  assert(said("SettingsCheckboxTemplate") == (CLIENT == "native" and 0 or 1), "missing template line")
   assert(math.abs(DynamicDamageDB.strength - 1.5) < 1e-9, "strength " .. tostring(DynamicDamageDB.strength))
   assert(math.abs(DynamicDamageDB.duration - 1.5) < 1e-9, "duration " .. tostring(DynamicDamageDB.duration))
   assert(math.abs(DynamicDamageDB.meleePulse - 1.5) < 1e-9, "melee pulse " .. tostring(DynamicDamageDB.meleePulse))
@@ -632,6 +657,47 @@ function RUN(chunks)
   ns.Test("all") runner:Hide()
   assert(runner.scripts.OnUpdate == nil and #hits == 1, "Stop did not cancel")
   ns.TestHit = real
+  run()
+  local fill = runner.bar.fillArt
+  if CLIENT == "bare" then
+    assert(fill:find("UI-StatusBar", 1, true) and said("ui-castingbar-frame") == 1, "fallback bar " .. tostring(fill))
+  else
+    assert(fill == "ui-castingbar-filling-standard" and said("ui-castingbar-frame") == 0, "cast bar " .. tostring(fill))
+  end
+  local at
+  runner.SetPoint = function(_, point, _, _, x, y) at = { point, x, y } end
+  local function rect(o, l, r, t, b, scale)
+    o.GetLeft = function() return l / scale end o.GetRight = function() return r / scale end
+    o.GetTop = function() return t / scale end o.GetBottom = function() return b / scale end
+    o.GetEffectiveScale = function() return scale end
+  end
+  UIParent.GetWidth = function() return 1366 end UIParent.GetHeight = function() return 768 end
+  local function placed(scale, top)
+    rect(PlayerFrame.portrait, 40, 100, top, top - 60, scale)
+    rect(bar, 105, 232, top - 13, top - 28, scale)
+    ns.Test("all") runner:Hide()
+    return at[1], at[2], at[3]
+  end
+  local opt = _G.DynamicDamageOptions
+  opt:Hide()
+  -- the default spot, top left: below, a 0.75 portrait gap under the art; a scaled frame lands in the same place
+  for _, scale in ipairs({ 1, 0.8, 1.25 }) do
+    local point, x, y = placed(scale, 728)
+    assert(point == "BOTTOMLEFT" and near(x, 16) and near(y, 728 - 60 - 45 - 128), "below: " .. x .. " " .. y)
+  end
+  local point, x, y = placed(1, 414)
+  assert(point == "BOTTOMLEFT" and near(y, 414 + 45), "above: " .. y)
+  -- the options window over that spot: the panel goes to the other side
+  opt:Show()
+  rect(opt, 0, 1366, 768, 430, 1)
+  point, x, y = placed(1, 414)
+  assert(near(y, 414 - 60 - 45 - 128), "did not move off the options window: " .. y)
+  opt:Hide()
+  -- a frame that isn't showing: the old spot under the default frame
+  PlayerFrame.IsVisible = function() return false end
+  point, x, y = placed(1, 414)
+  assert(point == "TOPLEFT" and x == 20 and y == -170, "fallback spot " .. tostring(point))
+  PlayerFrame.IsVisible = function() return true end
   run()
   assert(front.scripts.OnUpdate == nil and shown == 0, "0.13 checks did not end clean: " .. shown)
   print(string.format("0.13 checks ok; test all takes %.1fs", secs))

@@ -2,12 +2,13 @@
 ## Title: Dynamic Damage
 ## Notes: Shows better visual feedback on your player frame for damage you received, styled to match its school.
 ## Author: Talotan
-## Version: 0.14.0
+## Version: 0.15.0
 ## IconTexture: Interface\Icons\Spell_Nature_ElementalPrecision_1
 ## AddonCompartmentFunc: DynamicDamage_OnAddonCompartmentClick
 ## SavedVariables: DynamicDamageDB
 
 Templates.xml
+logic/Place.lua
 Fx.lua
 Schools.lua
 Core.lua

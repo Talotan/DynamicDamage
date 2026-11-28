@@ -2,7 +2,8 @@
 -- Dynamic Damage's two small panels, both ours, both closed by Esc, the Close button or the start of combat:
 --   /dd pick   which frame the effects are attached to, Reset, and picking another by hovering it and running
 --              /dd pick again (kept out of the options: the effects are shaped for Blizzard's frame and EasyFrames)
---   Test all   every damage type in turn, one hit then three in a row, with what's playing and how far along
+--   Test all   every damage type in turn, one hit then three in a row, with what's playing and how far along; it
+--              opens beside the player frame (logic/Place.lua), with the cast bar's art for its progress bar
 local _, ns = ...
 
 local W = 280
@@ -141,6 +142,34 @@ local function fire(st)
     state.fired = state.fired + 1
 end
 
+-- The panel: beside the player frame, clear of its art and shade (and of the options window when a side allows)
+local PLACE = { MARGIN = 16, GAP = 0.75 } -- GAP: in portrait sizes, at least; the shade's own reach where wider
+local SHADE_SIDE = { above = "t", below = "b", right = "r", left = "l" }
+local RUN_H = 128
+
+local function besideFrame()
+    if ns.resolve then ns.resolve() end
+    if not ns.frameSeen() then return end
+    local art = ns.fx.artRect()
+    local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
+    if not (art and sw and sh) then return end
+    local gap = {}
+    for side, k in pairs(SHADE_SIDE) do gap[side] = math.max(PLACE.GAP, ns.fx.SHADE[k]) * art.p end
+    local opt = _G.DynamicDamageOptions
+    local avoid = opt and opt:IsShown() and ns.fx.uiRect(opt) or nil
+    return ns.place.beside({ w = sw, h = sh }, art, gap, W, RUN_H, PLACE.MARGIN, avoid)
+end
+
+local function placeRunner()
+    local ok, x, y = pcall(besideFrame)
+    runner:ClearAllPoints()
+    if ok and x and y then
+        runner:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", x, y)
+    else -- the frame can't be read or isn't showing: under the default player frame's spot
+        runner:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -170)
+    end
+end
+
 local function stop()
     if not runner then return end
     runner:SetScript("OnUpdate", nil)
@@ -178,24 +207,61 @@ local function onUpdate(self, dt)
     end
 end
 
+-- the cast bar's art, as the client draws its own; each piece has a plain stand-in
+local CAST = { bg = "ui-castingbar-background", fill = "ui-castingbar-filling-standard", edge = "ui-castingbar-frame" }
+
+local function atlas(name)
+    local ok, info = pcall(function() return C_Texture.GetAtlasInfo(name) end)
+    if ok and info then return name end
+    ns.missing(name)
+end
+
+-- a one-unit bronze edge just outside the bar: point, relative point, x and y of two opposite corners, per side
+local EDGES = {
+    { "BOTTOMLEFT", "TOPLEFT", -1, 0, "BOTTOMRIGHT", "TOPRIGHT", 1, 0 },
+    { "TOPLEFT", "BOTTOMLEFT", -1, 0, "TOPRIGHT", "BOTTOMRIGHT", 1, 0 },
+    { "TOPRIGHT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "BOTTOMLEFT", 0, 0 },
+    { "TOPLEFT", "TOPRIGHT", 0, 0, "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0 },
+}
+
+local function progressBar(parent)
+    local bar = CreateFrame("StatusBar", nil, parent)
+    bar:SetSize(W - 40, 11) -- the cast bar's height
+    bar:SetPoint("TOP", parent, "TOP", 0, -72)
+    local bg = bar:CreateTexture(nil, "BACKGROUND")
+    bg:SetAllPoints(bar)
+    local back, fill, edge = atlas(CAST.bg), atlas(CAST.fill), atlas(CAST.edge)
+    if back then bg:SetAtlas(back) else bg:SetColorTexture(0, 0, 0, 0.6) end
+    if fill then
+        bar:SetStatusBarTexture(fill)
+        bar:SetStatusBarColor(1, 1, 1)
+    else
+        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
+        bar:SetStatusBarColor(1, 0.82, 0)
+    end
+    if edge then
+        local t = bar:CreateTexture(nil, "OVERLAY")
+        t:SetAtlas(edge)
+        t:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 2)
+        t:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -2)
+        return bar
+    end
+    for i, e in ipairs(EDGES) do
+        local t = bar:CreateTexture(nil, "OVERLAY")
+        t:SetColorTexture(0.6, 0.5, 0.32, 1)
+        t:SetPoint(e[1], bar, e[2], e[3], e[4])
+        t:SetPoint(e[5], bar, e[6], e[7], e[8])
+        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
+    end
+    return bar
+end
+
 local function buildRunner()
-    runner = panel("DynamicDamageTestRun", 128)
-    -- under the default player frame's spot: clear of the options window, and readable while watching the effect
-    -- (the picker stays top centre, so it never covers a frame being picked)
-    runner:ClearAllPoints()
-    runner:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 20, -170)
+    runner = panel("DynamicDamageTestRun", RUN_H) -- placed by placeRunner each run (the picker stays top centre)
     text(runner, "GameFontNormal", -12, "Dynamic Damage: testing every type")
     runner.school = text(runner, "GameFontNormalLarge", -32)
     runner.kind = text(runner, "GameFontHighlight", -52)
-    local bar = CreateFrame("StatusBar", nil, runner)
-    bar:SetSize(W - 40, 10)
-    bar:SetPoint("TOP", runner, "TOP", 0, -72)
-    bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-    bar:SetStatusBarColor(1, 0.82, 0)
-    local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetColorTexture(0, 0, 0, 0.6)
-    bg:SetAllPoints(bar)
-    runner.bar = bar
+    runner.bar = progressBar(runner)
     runner.count = runner:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     runner.count:SetPoint("BOTTOMLEFT", runner, "BOTTOMLEFT", 20, 16)
     button(runner, "Stop", 80, "BOTTOMRIGHT", -18, 10, function() runner:Hide() end)
@@ -216,6 +282,7 @@ function ns.RunTestAll()
     state.i, state.done = 0, false
     runner.bar:SetMinMaxValues(0, #steps)
     setBar(0)
+    placeRunner()
     runner:Show()
     sound("IG_CHARACTER_INFO_TAB")
     advance()

@@ -37,6 +37,7 @@ local HALO = { mx = 0.55, my = 0.55 }
 -- 0.95 before 0.13) stretched the texture into a visible cloud beside the portrait on snow. Top and bottom are nearly
 -- equal, so it sits centred on the frame (portrait and both bars).
 local SHADE = { l = 0.85, r = 0.7, t = 0.65, b = 0.75 } -- l: still under the PvP icon and level badge
+fx.SHADE = SHADE -- the Test all panel keeps clear of it
 
 -- Holders -----------------------------------------------------------------------------------------------------
 
@@ -318,6 +319,34 @@ function fx.layer(force)
     bf:SetFrameLevel(LEVELS.barFree)
     pf:SetFrameLevel(LEVELS.pf)
     art:SetFrameLevel(LEVELS.art)
+end
+
+-- A region's rect in UIParent units (y up), or nil when any of it can't be read (unlaid, secret).
+function fx.uiRect(o)
+    if not (o and o.GetLeft) then return end
+    -- a texture's scale is its frame's
+    local scaled = o.GetEffectiveScale and o or (o.GetParent and o:GetParent())
+    if not scaled then return end
+    local ui, s = num(UIParent:GetEffectiveScale()), num(scaled:GetEffectiveScale())
+    local l, r, t, b = num(o:GetLeft()), num(o:GetRight()), num(o:GetTop()), num(o:GetBottom())
+    if not (ui and ui > 0 and s and l and r and t and b and r > l and t > b) then return end
+    local k = s / ui
+    return { l = l * k, r = r * k, t = t * k, b = b * k }
+end
+
+-- The frame's visible art (portrait and bars) in UIParent units, with p = the portrait's size; nil when unreadable.
+-- For placing our own panels beside it. Without a portrait, the whole frame.
+function fx.artRect()
+    local box = fx.uiRect(fx.portrait)
+    if not box then
+        box = fx.uiRect(fx.target)
+        if box then box.p = box.t - box.b end
+        return box
+    end
+    box.p = box.t - box.b
+    local bar = fx.uiRect(fx.barBox)
+    if bar then box.l, box.r, box.b = min(box.l, bar.l), max(box.r, bar.r), min(box.b, bar.b) end
+    return box
 end
 
 -- `/dd geo`: which look and what was measured, in P (the badge from the portrait's centre, y up)

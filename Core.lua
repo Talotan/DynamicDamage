@@ -205,6 +205,8 @@ local function frameSeen()
     return a == nil or secret(a) or a >= 0.5
 end
 
+ns.frameSeen = frameSeen
+
 local function restNow()
     if root:GetScript("OnUpdate") then return end -- a hit is playing: the driver has the shade
     if db.shade and db.shadeAlways and frameSeen() then
