@@ -672,9 +672,10 @@ function RUN(chunks)
     o.GetEffectiveScale = function() return scale end
   end
   UIParent.GetWidth = function() return 1366 end UIParent.GetHeight = function() return 768 end
-  local function placed(scale, top)
-    rect(PlayerFrame.portrait, 40, 100, top, top - 60, scale)
-    rect(bar, 105, 232, top - 13, top - 28, scale)
+  local function placed(scale, top, left)
+    left = left or 40
+    rect(PlayerFrame.portrait, left, left + 60, top, top - 60, scale)
+    rect(bar, left + 65, left + 192, top - 13, top - 28, scale)
     ns.Test("all") runner:Hide()
     return at[1], at[2], at[3]
   end
@@ -685,8 +686,13 @@ function RUN(chunks)
     local point, x, y = placed(scale, 728)
     assert(point == "BOTTOMLEFT" and near(x, 16) and near(y, 728 - 60 - 45 - 128), "below: " .. x .. " " .. y)
   end
-  local point, x, y = placed(1, 414)
-  assert(point == "BOTTOMLEFT" and near(y, 414 + 45), "above: " .. y)
+  -- room on the left: there first, level with the frame
+  local point, x, y = placed(1, 414, 600)
+  assert(point == "BOTTOMLEFT" and near(x, 600 - 0.85 * 60 - 280) and near(y, (414 + 354 - 128) / 2),
+    "left: " .. x .. " " .. y)
+  -- against the left edge: above, far enough up to clear the tall effects
+  point, x, y = placed(1, 414)
+  assert(point == "BOTTOMLEFT" and near(y, 414 + 1.25 * 60), "above: " .. y)
   -- the options window over that spot: the panel goes to the other side
   opt:Show()
   rect(opt, 0, 1366, 768, 430, 1)

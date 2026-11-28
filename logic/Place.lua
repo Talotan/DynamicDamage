@@ -5,7 +5,7 @@ local _, ns = ...
 local place = {}
 ns.place = place
 
-local SIDES = { "above", "below", "right", "left" } -- in the order they're tried
+local SIDES = { "left", "above", "below", "right" } -- in the order they're tried
 
 local function clamp(v, lo, hi)
     if v > hi then v = hi end

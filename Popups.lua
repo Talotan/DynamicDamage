@@ -143,7 +143,9 @@ local function fire(st)
 end
 
 -- The panel: beside the player frame, clear of its art and shade (and of the options window when a side allows)
-local PLACE = { MARGIN = 16, GAP = 0.75 } -- GAP: in portrait sizes, at least; the shade's own reach where wider
+-- Gaps are in portrait sizes, at least; the shade's own reach where that is wider. ABOVE clears the tall effects: fire
+-- and frost rise about 1.05 (holy's falling streaks start higher still, and pass behind the panel for an instant).
+local PLACE = { MARGIN = 16, GAP = 0.75, ABOVE = 1.25 }
 local SHADE_SIDE = { above = "t", below = "b", right = "r", left = "l" }
 local RUN_H = 128
 
@@ -154,7 +156,9 @@ local function besideFrame()
     local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
     if not (art and sw and sh) then return end
     local gap = {}
-    for side, k in pairs(SHADE_SIDE) do gap[side] = math.max(PLACE.GAP, ns.fx.SHADE[k]) * art.p end
+    for side, k in pairs(SHADE_SIDE) do
+        gap[side] = math.max(side == "above" and PLACE.ABOVE or PLACE.GAP, ns.fx.SHADE[k]) * art.p
+    end
     local opt = _G.DynamicDamageOptions
     local avoid = opt and opt:IsShown() and ns.fx.uiRect(opt) or nil
     return ns.place.beside({ w = sw, h = sh }, art, gap, W, RUN_H, PLACE.MARGIN, avoid)
