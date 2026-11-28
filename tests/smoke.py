@@ -1,0 +1,574 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+import sys, os
+# usage: smoke.py <addon dir> [--easyframes]  (--easyframes: an EasyFrames health bar is present)
+# pytest runs both through test_smoke.py.
+EASY = '--easyframes' in sys.argv
+from lupa.lua51 import LuaRuntime
+lua = LuaRuntime(unpack_returned_tuples=True)
+lua.globals().EASY = EASY  # the Lua below reads it
+lua.execute(r'''
+local now = 0
+function GetTime() return now end
+function issecretvalue(v) return v == "SECRET" end
+function UnitHealthMax() return 1000 end
+function GetCursorPosition() return 500, 500 end
+function tinsert(t, v) table.insert(t, v) end
+function wipe(t) for k in pairs(t) do t[k] = nil end return t end
+function UnitExists() return true end
+function IsMouseButtonDown() return false end
+function UnitName() return "Sparkleshell Borer" end
+function CreateColor(r,g,b,a) return {r,g,b,a} end
+sounds = {}
+SOUNDKIT = { IG_CHARACTER_INFO_TAB = 3 }
+function PlaySound(k) sounds[#sounds+1] = k end
+math.atan2 = math.atan2 or function(y,x) return math.atan(y,x) end
+bit = { band = function(a,b) local r,p=0,1 while a>0 and b>0 do if a%2==1 and b%2==1 then r=r+p end a=math.floor(a/2) b=math.floor(b/2) p=p*2 end return r end }
+local timers = {}
+TICKERS = {}
+C_Timer = { After = function(_, f) timers[#timers+1] = f end,
+  NewTicker = function(_, f) local t = { f = f, live = true } t.Cancel = function(s) s.live = false end
+    TICKERS[#TICKERS + 1] = t return t end }
+function GetMouseFoci() return { FOCUS } end
+SlashCmdList = {} UISpecialFrames = {}
+shown = 0
+local noop = function() end
+-- permissive objects: known methods implemented, anything else is a no-op
+local function obj(o)
+  return setmetatable(o or {}, { __index = function(t, k) return noop end })
+end
+local frames = {}
+TEXTURES = {}
+PLAYS, STOPS = 0, 0
+local function newTex()
+  local t = obj({ v = false, GetObjectType = function() return "Texture" end, GetWidth = function() return 60 end })
+  t.Show = function(s) if not s.v then shown = shown + 1 end s.v = true end
+  t.Hide = function(s) if s.v then shown = shown - 1 end s.v = false end
+  t.SetTexture = function(s, f) s.file = f end
+  t.SetAlpha = function(s, a) s.a = a end
+  t.SetPoint = function(s, _, _, _, _, y) s.py = y end
+  t.SetSize = function(s, w, h) s.w, s.h = w, h end
+  t.SetVertexColor = function(s, r, g, b) s.r, s.g, s.b = r, g, b end
+  TEXTURES[#TEXTURES + 1] = t
+  return t
+end
+function CreateFrame(kind, name, parent, template)
+  local f = obj({ scripts = {}, ev = {}, kind = kind, isShown = true, val = 0 })
+  if template == "BrokenTemplate" then error("no template") end
+  f.CreateTexture = function() return newTex() end
+  f.CreateMaskTexture = function() return obj({}) end
+  -- anchoring to the health fill (or to a frame anchored to it) makes geometry secret
+  local function taint(self, rel) if rel and (rel == _G.FILL_TEX or (type(rel) == "table" and rawget(rel, "tainted"))) then self.tainted = true end end
+  f.SetPoint = function(self, _, rel) taint(self, rel) end
+  f.SetAllPoints = function(self, rel) taint(self, rel) end
+  f.ClearAllPoints = function(self) self.tainted = false end
+  local function g(v) return function(self) if rawget(self, "tainted") then return "SECRET" end return v end end
+  f.GetHeight = g(12) f.GetLeft = g(100) f.GetRight = g(300) f.GetWidth = g(140) f.GetTop = g(200) f.GetBottom = g(188)
+  f.SetText = function(s, x) s.txt = x end
+  f.CreateFontString = function() return obj({ SetTextColor = function(s, r, g, b) s.col = { r, g, b } end,
+    GetText = function(s) return s.txt end, SetText = function(s, x) s.txt = x end,
+    CreateAnimationGroup = function()
+      return obj({ Play = function() PLAYS = PLAYS + 1 end, Stop = function() STOPS = STOPS + 1 end,
+        CreateAnimation = function() return obj({ SetOffset = function(s, x, y) s.y = y end }) end })
+    end }) end
+  if template == "ButtonFrameTemplate" then f.CloseButton = CreateFrame("Button") f.CloseButton.isClose = true end
+  f.SetScript = function(s, k, fn) s.scripts[k] = fn end
+  f.GetScript = function(s, k) return s.scripts[k] end
+  f.RegisterEvent = function(s, e) s.ev[e] = true end
+  f.RegisterUnitEvent = function(s, e) s.ev[e] = true end
+  f.GetSize = function() return 232, 100 end
+  f.GetCenter = function() return 100, 100 end
+  f.GetEffectiveScale = function() return 1 end
+  -- strata and level are real state: PlayerFrame is toplevel and gets raised over us when clicked
+  f.GetFrameStrata = function(s) return rawget(s, "strata") or "LOW" end
+  f.SetFrameStrata = function(s, v) assert(not issecretvalue(v), "secret strata") s.strata = v end
+  f.GetFrameLevel = function(s) return rawget(s, "lvl") or 2 end
+  f.SetFrameLevel = function(s, v) assert(v >= 0 and v <= 10000, "level out of range " .. v) s.lvl = v end
+  f.IsVisible = function() return true end
+  f.Show = function(s) s.isShown = true if s.scripts.OnShow then s.scripts.OnShow(s) end end
+  f.Hide = function(s) local was = s.isShown s.isShown = false if was and s.scripts.OnHide then s.scripts.OnHide(s) end end
+  f.IsShown = function(s) return s.isShown end
+  f.SetShown = function(s, v) if v then s:Show() else s:Hide() end end
+  f.GetChecked = function(s) return s.checked end
+  f.SetChecked = function(s, v) s.checked = v end
+  f.SetValue = function(s, v) s.val = v if s.scripts.OnValueChanged then s.scripts.OnValueChanged(s, v) end end
+  f.GetValue = function(s) return s.val end
+  f.GetName = function() return name end
+  frames[#frames+1] = f
+  if name then _G[name] = f end
+  return f
+end
+UIParent = CreateFrame("Frame") PlayerFrame = CreateFrame("Frame", "PlayerFrame")
+PlayerFrame.portrait = newTex() PlayerFrame.portrait.GetCenter = function() return 100, 100 end
+local hb = CreateFrame("StatusBar") local fillTex = newTex() FILL_TEX = fillTex hb.GetStatusBarTexture = function() return fillTex end
+function PlayerFrame_GetHealthBar() return hb end
+local mana = CreateFrame("StatusBar") mana.GetBottom = function() return 176 end
+function PlayerFrame_GetManaBar() return mana end
+-- Blizzard's frame: the visible health bar is its 15-tall container; the level badge is measurable art
+local hbc = CreateFrame("Frame") hbc.GetTop = function() return 195 end hbc.GetBottom = function() return 180 end
+hbc.GetHeight = function() return 15 end hbc.GetWidth = function() return 124 end
+function PlayerFrame_GetHealthBarContainer() return hbc end
+local badge = obj({ IsShown = function() return true end, GetCenter = function() return 79, 74 end,
+  GetWidth = function() return 30 end, GetHeight = function() return 30 end })
+-- Blizzard's own glows and portrait text: plain objects (not counted in `shown`), Show/Hide tracked
+local function blizz() local t = obj({ v = false }) t.Show = function(s) s.v = true end t.Hide = function(s) s.v = false end
+  t.IsShown = function(s) return s.v end return t end
+STATUS, FLASH, HITTEXT = blizz(), blizz(), blizz()
+PlayerFrame.PlayerFrameContent = { PlayerFrameContentMain = { LevelBackgroundCircle = badge, StatusTexture = STATUS,
+  HitIndicator = { HitText = HITTEXT } } }
+PlayerFrame.PlayerFrameContainer = { FrameFlash = FLASH }
+function hooksecurefunc(t, k, fn) local old = t[k] t[k] = function(...) local r = old(...) fn(...) return r end end
+CATEGORIES = {}
+Settings = { RegisterCanvasLayoutCategory = function(panel, name) return { panel = panel, name = name } end,
+  RegisterAddOnCategory = function(c) CATEGORIES[#CATEGORIES + 1] = c end }
+if EASY then
+  local efb = CreateFrame("StatusBar") efb.GetStatusBarTexture = function() return fillTex end efb.IsShown = function() return true end
+  local efm = CreateFrame("StatusBar") efm.GetBottom = function() return 172 end
+  PlayerFrame.EasyFrames = { healthbar = efb, manabar = efm }
+end
+Minimap = CreateFrame("Frame", "Minimap")
+GameTooltip = obj({})
+local out = {}
+function print(s) out[#out+1] = s if os.getenv("DD_DEBUG") then io.write(tostring(s), string.char(10)) end end
+function RUN(chunks)
+  local ns = {}
+  for _, c in ipairs(chunks) do c("DynamicDamage", ns) end
+  local ev
+  for _, f in ipairs(frames) do if f.ev.PLAYER_LOGIN then ev = f end end
+  DynamicDamageDB = { strength = 9 } -- out of range: clamped on load
+  ev.scripts.OnEvent(ev, "PLAYER_LOGIN")
+  local d = DynamicDamageDB
+  assert(type(d.off) == "table" and next(d.off) == nil, "every school on")
+  assert(d.style == "both" and d.frostStyle == "ice" and d.shade == true and d.strength == 3 and d.schema == 1, "defaults")
+  assert(d.duration == 1 and d.shadowStyle == "corruption" and d.meleePulse == 0.9 and d.meleeSlash == true, "new defaults")
+  local geo = ns.fx.geo
+  assert(geo.mb == (EASY and 28 or 24 + 0.06 * 60) and geo.mb > geo.bb, "frame bottom from the mana bar: " .. tostring(geo.mb))
+  -- the frame look: EasyFrames keeps its numbers; Blizzard's uses the container, the name box top, the real badge
+  local function near(a, b) return math.abs(a - b) < 0.01 end
+  if EASY then
+    assert(geo.profile == "easyframes" and geo.inner == 0.8 and geo.tt == geo.bt and geo.badgeFrom == "assumed",
+      "easyframes look: " .. ns.fx.describeGeo())
+  else
+    assert(geo.profile == "blizzard" and geo.inner == 0.87 and geo.B == 15 and geo.bt == 5 and geo.bb == 20,
+      "blizzard bar from its container: " .. ns.fx.describeGeo())
+    assert(geo.tt == 5 and geo.badgeFrom == "measured" and near(geo.bx, -0.35) and near(geo.by, -0.433)
+      and near(geo.br, 0.25 * 0.78), "blizzard badge: " .. ns.fx.describeGeo())
+    SlashCmdList.DYNAMICDAMAGE("framelook easyframes")
+    assert(geo.profile == "easyframes" and geo.inner == 0.8 and d.frameLook == "easyframes", "framelook override")
+    SlashCmdList.DYNAMICDAMAGE("framelook auto")
+    assert(geo.profile == "blizzard" and d.frameLook == "auto", "framelook auto")
+  end
+  SlashCmdList.DYNAMICDAMAGE("geo")
+  local mm = _G.DynamicDamageMinimapButton
+  assert(mm, "minimap button missing")
+  mm.scripts.OnClick(mm, "LeftButton")
+  local opt = _G.DynamicDamageOptions
+  assert(opt and opt:IsShown(), "options not open")
+  assert(sounds[#sounds] == 3, "no open sound")
+  -- click every checkbox off then on, every button, move the slider
+  local nChecks, nButtons, sliders = 0, 0, 0
+  for _, f in ipairs(frames) do
+    if f.kind == "CheckButton" then nChecks = nChecks + 1
+      f.checked = false f.scripts.OnClick(f) f.checked = true f.scripts.OnClick(f) end
+    if f.kind == "Button" and f.scripts.OnClick and f ~= mm and not rawget(f, "isClose") then nButtons = nButtons + 1 f.scripts.OnClick(f) end
+  end
+  for _, f in ipairs(frames) do
+    if f.kind == "Slider" then sliders = sliders + 1 f:SetValue(1.47) end
+  end
+  assert(math.abs(DynamicDamageDB.strength - 1.5) < 1e-9, "strength " .. tostring(DynamicDamageDB.strength))
+  assert(math.abs(DynamicDamageDB.duration - 1.5) < 1e-9, "duration " .. tostring(DynamicDamageDB.duration))
+  assert(math.abs(DynamicDamageDB.meleePulse - 1.5) < 1e-9, "melee pulse " .. tostring(DynamicDamageDB.meleePulse))
+  local nReset = 0
+  for _, f in ipairs(frames) do if rawget(f, "isReset") then nReset = nReset + 1 f.scripts.OnClick(f) end end
+  assert(nReset == 5 and DynamicDamageDB.shadeStrength == 1 and DynamicDamageDB.strength == 1 and DynamicDamageDB.duration == 1 and DynamicDamageDB.meleePulse == 0.9
+    and DynamicDamageDB.numSize == 20, "slider resets")
+  -- the tick clicking left Always on on: back to the defaults
+  d.shadeAlways = false ns.UpdateShade()
+  -- the Settings copy: registered at load, built on first show with the same controls as the window
+  assert(#CATEGORIES == 1 and CATEGORIES[1].name == "Dynamic Damage", "no Settings category")
+  local before = #frames
+  CATEGORIES[1].panel:Show()
+  local canvasChecks = 0
+  for i = before + 1, #frames do if frames[i].kind == "CheckButton" then canvasChecks = canvasChecks + 1 end end
+  assert(canvasChecks == nChecks, "Settings copy has " .. canvasChecks .. " ticks, the window " .. nChecks)
+  CATEGORIES[1].panel:Hide() CATEGORIES[1].panel:Show()
+  assert(#frames - before > 0 and canvasChecks > 0, "Settings copy built twice or empty")
+  -- hide combat glow (on by default): the red status glow and the threat glow are hidden after Blizzard shows them;
+  -- the gold resting glow stays; turned off, the combat glow comes back at once
+  assert(d.hideCombatGlow == true and d.numbers == true and d.numSize == 20 and d.numOutline == "THICKOUTLINE", "number defaults")
+  PlayerFrame.inCombat = 1
+  STATUS:Show() FLASH:Show()
+  assert(not STATUS.v and not FLASH.v, "combat glow not hidden")
+  PlayerFrame.inCombat = false STATUS:Show()
+  assert(STATUS.v, "resting glow hidden")
+  PlayerFrame.inCombat = 1 STATUS:Hide()
+  d.hideCombatGlow = false ns.UpdateCombatGlow()
+  assert(STATUS.v, "combat glow not back when turned off")
+  FLASH:Show() assert(FLASH.v, "threat glow still hidden when off")
+  d.hideCombatGlow = true ns.UpdateCombatGlow() PlayerFrame.inCombat = false
+  assert(not FLASH.v, "threat glow not hidden at once")
+  -- hit numbers: ours show, Blizzard's own portrait text is hidden while ours is on
+  local num = ns.numText
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "CRITICAL", 1234, 16)
+  assert(num:GetText() == "1234", "hit number " .. tostring(num:GetText()))
+  HITTEXT:Show() assert(not HITTEXT.v, "Blizzard's hit text shows under ours")
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "DODGE", "", 0, 1)
+  assert(num:GetText() == "Dodge", "dodge " .. tostring(num:GetText()))
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "", "SECRET", 4)
+  assert(num:GetText() == "SECRET", "a secret amount should still show")
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "SECRET", "", 10, 4) -- unreadable action: nothing new
+  assert(num:GetText() == "SECRET", "secret action showed something")
+  d.numbers = false ns.UpdateBlizzardNumbers()
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "PARRY", "", 0, 1)
+  assert(num:GetText() == "SECRET", "numbers off still shows")
+  HITTEXT:Show() assert(HITTEXT.v, "Blizzard's hit text still hidden with ours off")
+  d.numbers = true ns.UpdateBlizzardNumbers() assert(not HITTEXT.v, "Blizzard's hit text not hidden at once")
+  local plays = PLAYS
+  ns.PreviewNumber()
+  holder = ns.numHolder
+  assert(holder.scripts.OnUpdate, "number holder has no OnUpdate while showing")
+  for i = 1, 120 do now = now + 1/60 if holder.scripts.OnUpdate then holder.scripts.OnUpdate(holder, 1/60) end end
+  assert(holder.scripts.OnUpdate == nil, "number holder kept its OnUpdate at rest")
+  assert(PLAYS == plays + 1 and STOPS > 0 and ns.numRise.y and ns.numRise.y > 0,
+    "number rise: plays " .. (PLAYS - plays) .. " stops " .. STOPS)
+  for _, t in ipairs(timers) do t() end
+  -- school toggle respected in combat
+  SlashCmdList.DYNAMICDAMAGE("log")
+  ns.SetEnabled("fire", false)
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "", 120, 4)
+  ns.SetEnabled("fire", true)
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "", 120, 16)
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "", 400, 8)  -- big nature hit
+  ev.scripts.OnEvent(ev, "UNIT_COMBAT", "player", "WOUND", "", "SECRET", "SECRET")
+  ns.TestBurst("shadow") ns.Test("arcane", true)
+  for _, t in ipairs(timers) do t() end
+  local front = _G.DynamicDamageRoot
+  local peak = 0
+  for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) if shown > peak then peak = shown end end
+  assert(peak > 0, "nothing drew")
+  assert(front.scripts.OnUpdate == nil and shown == 0, "did not fade out, shown=" .. shown)
+  -- frost's frostbolt: forced, it draws (and ends clean) on Ice and Snow; it never comes twice in a row
+  local frost = ns.byKey("frost")
+  for _, style in ipairs({ "ice" }) do
+    DynamicDamageDB.frostStyle = style
+    ns.Test("frost", false, "bolt")
+    for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) end
+    assert(frost.variant == "bolt" and front.scripts.OnUpdate == nil and shown == 0, "frostbolt on " .. style)
+  end
+  DynamicDamageDB.frostStyle = "ice"
+  local bolts, prev, twice, turns, sameTurn, lastTurn = 0, nil, false, {}, false, nil
+  for i = 1, 200 do
+    ns.Test("frost") now = now + 0.5 front.scripts.OnUpdate(front, 1/60)
+    if frost.variant == "bolt" then
+      bolts = bolts + 1 if prev == "bolt" then twice = true end
+    elseif frost.turn then
+      turns[frost.turn] = true if lastTurn == frost.turn then sameTurn = true end lastTurn = frost.turn
+    end
+    prev = frost.variant
+  end
+  for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) end
+  assert(bolts > 75 and bolts < 125 and twice, "frostbolt share " .. bolts .. "/200, twice " .. tostring(twice))
+  assert(turns[0] and turns[1] and turns[2] and turns[3] and sameTurn, "frost strike direction not random")
+  -- arcane: one missile per hit, from the other side each time
+  local arc, side = ns.byKey("arcane"), nil
+  for i = 1, 6 do
+    ns.Test("arcane") now = now + 0.5 front.scripts.OnUpdate(front, 1/60)
+    assert(arc.mir ~= side, "arcane missile came from the same side twice") side = arc.mir
+    local turn = math.atan2(arc.mirS, arc.mirC)
+    assert(side > 0 and math.abs(turn) <= 0.5 or turn >= 0.25 and turn <= 0.65, "arcane missile turn " .. side .. " " .. turn)
+  end
+  for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) end
+  assert(front.scripts.OnUpdate == nil and shown == 0, "arcane did not end clean")
+  -- the shade has one strength: five stacked hits darken no more than one
+  local shades = {}
+  for _, t in ipairs(TEXTURES) do if type(t.file) == "string" and t.file:find("dd%-shade") then shades[#shades + 1] = t end end
+  assert(#shades == 1, "shade textures " .. #shades)
+  local function shadePeak(hits)
+    local top = 0
+    for n = 1, hits do
+      ns.Test("fire")
+      for i = 1, 30 do now = now + 1/60 front.scripts.OnUpdate(front, 1/60) if shades[1].v then top = math.max(top, shades[1].a) end end
+    end
+    for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) end
+    return top
+  end
+  local one, five = shadePeak(1), shadePeak(5)
+  assert(one > 0.25 and math.abs(one - five) < 0.005 and five <= 0.301, "shade stacks: " .. one .. " then " .. five)
+  local peaks = {}
+  for _, style in ipairs({"both", "glow", "effects"}) do
+    for _, frost in ipairs({"ice", "shatter"}) do
+      for _, shade in ipairs({true, false}) do
+        DynamicDamageDB.style, DynamicDamageDB.frostStyle, DynamicDamageDB.shade = style, frost, shade
+        peak = 0
+        for _, k in ipairs({"physical","holy","fire","nature","frost","shadow","arcane"}) do ns.Test(k, k == "holy") end
+        for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) if shown > peak then peak = shown end end
+        assert(front.scripts.OnUpdate == nil and shown == 0, style .. "/" .. frost .. " run did not end clean, shown=" .. shown)
+        peaks[#peaks+1] = style .. "/" .. frost .. "/" .. tostring(shade) .. "=" .. peak
+      end
+    end
+  end
+  -- the hidden shadow looks, and the Duration extremes, all end clean
+  DynamicDamageDB.style, DynamicDamageDB.frostStyle, DynamicDamageDB.shade = "both", "ice", true
+  local lasted = {}
+  for _, case in ipairs({ {"tentacles", 1}, {"grip", 1}, {"corruption", 0.5}, {"corruption", 1}, {"corruption", 2} }) do
+    DynamicDamageDB.shadowStyle, DynamicDamageDB.duration = case[1], case[2]
+    timers = {}
+    ns.Test("shadow") ns.Test("frost") ns.Test("arcane") ns.Test("nature") ns.Test("holy")
+    for _, t in ipairs(timers) do t() end
+    peak = 0
+    local frames = 0
+    for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end frames = i front.scripts.OnUpdate(front, 1/60) if shown > peak then peak = shown end end
+    assert(peak > 0 and front.scripts.OnUpdate == nil and shown == 0, case[1] .. "/" .. case[2] .. " did not end clean")
+    peaks[#peaks+1] = case[1] .. "@" .. case[2] .. "=" .. peak .. "/" .. string.format("%.2fs", frames / 60)
+    if case[1] == "corruption" then lasted[#lasted+1] = frames end
+  end
+  -- Duration trims or extends the linger: 50% < 100% < 200%
+  assert(lasted[1] < lasted[2] and lasted[2] < lasted[3], "duration does not change how long it lasts")
+  DynamicDamageDB.shadowStyle, DynamicDamageDB.duration = "corruption", 1
+  -- Melee pulse sets how long physical's pulse lasts (and Duration doesn't)
+  local pulse = {}
+  for _, case in ipairs({ {0.4, 1}, {0.9, 1}, {0.9, 2}, {2, 1} }) do
+    DynamicDamageDB.meleePulse, DynamicDamageDB.duration = case[1], case[2]
+    ns.Test("physical")
+    local n = 0
+    for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end n = i front.scripts.OnUpdate(front, 1/60) end
+    assert(front.scripts.OnUpdate == nil and shown == 0, "physical pulse did not end clean")
+    pulse[#pulse+1] = n
+  end
+  assert(pulse[1] < pulse[2] and pulse[2] == pulse[3] and pulse[3] < pulse[4], "melee pulse lengths " .. table.concat(pulse, ","))
+  peaks[#peaks+1] = "pulse(frames)=" .. table.concat(pulse, ",")
+  DynamicDamageDB.meleePulse, DynamicDamageDB.duration = 0.9, 1
+  -- Melee slash: on by default; off, physical draws fewer textures (no cut, no wind) and still ends clean
+  local slashPeak = {}
+  for _, on in ipairs({ true, false }) do
+    DynamicDamageDB.meleeSlash = on
+    ns.Test("physical")
+    peak = 0
+    for i = 1, 900 do now = now + 1/60 if not front.scripts.OnUpdate then break end front.scripts.OnUpdate(front, 1/60) if shown > peak then peak = shown end end
+    assert(front.scripts.OnUpdate == nil and shown == 0, "melee slash " .. tostring(on) .. " did not end clean")
+    slashPeak[#slashPeak+1] = peak
+  end
+  assert(slashPeak[1] > slashPeak[2], "melee slash off still draws the cut: " .. table.concat(slashPeak, ","))
+  DynamicDamageDB.meleeSlash = true
+  -- layering: the front sits one strata above the frame whatever the frame's level does (a toplevel raise), follows
+  -- a strata change, and a secret strata keeps the last layering instead of erroring
+  local fx = ns.fx
+  local function frame() now = now + 1/60 front.scripts.OnUpdate(front, 1/60) end
+  ns.Test("fire") frame()
+  assert(front:GetFrameStrata() == "MEDIUM" and fx.back:GetFrameStrata() == "BACKGROUND", "front not above: " .. fx.describeLayers())
+  assert(fx.art:GetFrameLevel() == 4 and fx.pf:GetFrameLevel() == 3, "levels: " .. fx.describeLayers())
+  PlayerFrame.lvl = 9990 frame()
+  assert(front:GetFrameStrata() == "MEDIUM" and fx.art:GetFrameLevel() == 4, "a raise moved us: " .. fx.describeLayers())
+  local realStrata = PlayerFrame.GetFrameStrata
+  PlayerFrame.GetFrameStrata = function() return "MEDIUM" end frame()
+  assert(front:GetFrameStrata() == "HIGH", "did not follow the strata: " .. fx.describeLayers())
+  PlayerFrame.GetFrameStrata = function() return "SECRET" end frame()
+  assert(front:GetFrameStrata() == "HIGH", "secret strata changed layering")
+  PlayerFrame.GetFrameStrata = realStrata PlayerFrame.lvl = nil frame()
+  assert(front:GetFrameStrata() == "MEDIUM", "did not settle back: " .. fx.describeLayers())
+  for i = 1, 900 do if not front.scripts.OnUpdate then break end frame() end
+  SlashCmdList.DYNAMICDAMAGE("layers")
+  print("peaks " .. table.concat(peaks, " "))
+  -- drag, hide minimap button, toggle options closed, slash
+  mm.scripts.OnDragStart(mm) mm.scripts.OnUpdate(mm, 0.1) mm.scripts.OnDragStop(mm)
+  DynamicDamageDB.minimap = false ns.UpdateMinimapButton() assert(not mm:IsShown(), "minimap not hidden")
+  SlashCmdList.DYNAMICDAMAGE("") assert(not opt:IsShown(), "options did not toggle closed")
+  SlashCmdList.DYNAMICDAMAGE("") assert(opt:IsShown(), "options did not reopen")
+  assert(opt.CloseButton.scripts.OnClick, "X keeps the template's HideUIPanel handler")
+  opt.CloseButton.scripts.OnClick(opt.CloseButton) assert(not opt:IsShown(), "X did not close")
+  SlashCmdList.DYNAMICDAMAGE("")
+  for _, fr in ipairs(frames) do if fr.ev.PLAYER_REGEN_DISABLED then fr.scripts.OnEvent(fr, "PLAYER_REGEN_DISABLED") end end
+  assert(not opt:IsShown(), "options stayed open in combat")
+  assert(sounds[#sounds] == 3 and #sounds >= 4, "no close sound")
+  print("combat close ok")
+  for _, c in ipairs({"test fire big","test frost burst","log","test bogus","frame PlayerFrame","frame Nope","pick","help","shadowstyle tentacles","shadowstyle bogus","shadowstyle grip","froststyle shatter","froststyle snow","froststyle bogus"}) do SlashCmdList.DYNAMICDAMAGE(c) end
+  assert(DynamicDamageDB.shadowStyle == "grip" and DynamicDamageDB.frostStyle == "shatter", "style slash")
+  DynamicDamage_OnAddonCompartmentClick()
+  -- 0.13 ---------------------------------------------------------------------------------------------------
+  local junk = { off = 5, frostStyle = "junk", shadowStyle = 2, numSize = "big", duration = 99 }
+  ns.sanitise(junk)
+  assert(type(junk.off) == "table" and junk.frostStyle == "ice" and junk.shadowStyle == "corruption"
+    and junk.numSize == 20 and junk.duration == 2 and junk.schema == 1, "junk values sanitised")
+  assert(junk.barFlash == true and junk.shadeAlways == false and junk.shadeStrength == 1 and junk.numScroll == true
+    and junk.numColours == true, "0.13 defaults")
+  local d = DynamicDamageDB
+  d.style, d.frostStyle, d.shadowStyle, d.shade, d.shadeAlways, d.duration = "both", "ice", "corruption", true, false, 1
+  d.numbers, d.numScroll, d.numColours = true, true, true
+  local function run(frames)
+    for i = 1, frames or 900 do
+      now = now + 1/60
+      if not front.scripts.OnUpdate then break end
+      front.scripts.OnUpdate(front, 1/60)
+    end
+  end
+  run()
+  assert(front.scripts.OnUpdate == nil and shown == 0, "not idle before the 0.13 checks: " .. shown)
+  -- test numbers are random, never the old 1234
+  local seen, n = {}, 0
+  for i = 1, 20 do
+    ns.Test("fire")
+    local t = ns.numText:GetText():gsub(",", "")
+    assert(tonumber(t) and t ~= "1234" or i > 1, "test number " .. t)
+    if not seen[t] then seen[t] = true n = n + 1 end
+  end
+  assert(n >= 10, "test numbers not random: " .. n)
+  run()
+  -- Colours off: damage is white. Scrolling off: no rise
+  ns.Test("fire")
+  assert(ns.numText.col[3] == 0, "fire number not tinted")
+  d.numColours = false
+  ns.Test("fire")
+  assert(ns.numText.col[1] == 1 and ns.numText.col[2] == 1 and ns.numText.col[3] == 1, "Colours off still tints")
+  d.numColours = true
+  local function numberFrames()
+    for i = 1, 90 do
+      now = now + 1/60
+      if holder.scripts.OnUpdate then holder.scripts.OnUpdate(holder, 1/60) end
+    end
+  end
+  numberFrames()
+  local before = PLAYS
+  d.numScroll = false
+  ns.Test("fire") numberFrames()
+  assert(PLAYS == before, "Scrolling off still rises")
+  d.numScroll = true
+  ns.Test("fire") numberFrames()
+  assert(PLAYS == before + 1, "Scrolling on does not rise")
+  run()
+  -- the bar flash: one pulse per hit (arcane and frost too: nothing while the projectile flies), and it can be off
+  local function find(name)
+    local out = {}
+    for _, t in ipairs(TEXTURES) do if type(t.file) == "string" and t.file:find(name, 1, true) then out[#out + 1] = t end end
+    return out
+  end
+  local blinks, ticks = find("dd-blink"), find("dd-tick")
+  assert(#blinks == 1 and #ticks == 7, "flash textures " .. #blinks .. " " .. #ticks)
+  local function pulses(list)
+    local rises, last = 0, 0
+    for i = 1, 90 do
+      now = now + 1/60
+      if front.scripts.OnUpdate then front.scripts.OnUpdate(front, 1/60) end
+      local a = 0
+      for _, t in ipairs(list) do if t.v then a = math.max(a, t.a) end end
+      if a > last + 0.02 then rises = rises + 1 end
+      last = a
+    end
+    return rises
+  end
+  ns.Test("arcane")
+  assert(pulses(blinks) == 1, "arcane blink is not one pulse")
+  run()
+  ns.Test("arcane")
+  assert(pulses(ticks) == 1, "arcane tick is not one pulse")
+  run()
+  d.barFlash = false
+  ns.Test("arcane")
+  assert(pulses(blinks) == 0, "Bar flash off still blinks")
+  run()
+  ns.Test("fire")
+  assert(pulses(ticks) == 0, "Bar flash off still ticks")
+  run()
+  d.barFlash = true
+  -- nature's drips never reach above the frame's lower edge (dd-drip's point is 0.406 h above its centre)
+  local drips, highest, drawn = find("dd-drip"), -1e9, 0
+  assert(#drips == 8, "drip textures " .. #drips)
+  ns.Test("nature")
+  for i = 1, 240 do
+    now = now + 1/60
+    if not front.scripts.OnUpdate then break end
+    front.scripts.OnUpdate(front, 1/60)
+    for _, t in ipairs(drips) do if t.v then drawn = drawn + 1 highest = math.max(highest, t.py + 0.406 * t.h) end end
+  end
+  assert(drawn > 0 and highest <= -ns.fx.geo.mb + 0.001, "drips reach " .. highest .. " above " .. -ns.fx.geo.mb)
+  run()
+  -- Always on: the shade stays at rest with no OnUpdate, follows the intensity and the frame, and goes when off
+  local shade = find("dd-shade")[1]
+  d.shadeAlways = true ns.UpdateShade()
+  local ticker = TICKERS[#TICKERS]
+  assert(ticker.live and shade.v and math.abs(shade.a - 0.3) < 0.001 and front:IsShown() and not front.scripts.OnUpdate,
+    "resting shade " .. tostring(shade.a))
+  d.shadeStrength = 2 ns.UpdateShade()
+  assert(math.abs(shade.a - 0.6) < 0.001, "intensity " .. shade.a)
+  d.shadeStrength = 1 ns.UpdateShade()
+  ns.Test("fire")
+  local low = 1
+  for i = 1, 900 do
+    now = now + 1/60
+    if not front.scripts.OnUpdate then break end
+    front.scripts.OnUpdate(front, 1/60)
+    low = math.min(low, shade.v and shade.a or 0)
+  end
+  assert(front.scripts.OnUpdate == nil and shade.v and low > 0.299 and front:IsShown(), "shade blinked: " .. low)
+  assert(shade.r == 0 and shade.g == 0 and shade.b == 0, "resting shade not black")
+  assert(shown == 1, "something else left showing at rest: " .. shown)
+  PlayerFrame.IsVisible = function() return false end ticker.f()
+  assert(not shade.v and not front:IsShown(), "shade over a hidden frame")
+  PlayerFrame.IsVisible = function() return true end
+  PlayerFrame.GetEffectiveAlpha = function() return 0 end ticker.f()
+  assert(not shade.v, "shade over a faded frame")
+  PlayerFrame.GetEffectiveAlpha = nil
+  for i = 1, 8 do ticker.f() end
+  assert(shade.v, "shade not back")
+  d.shadeAlways = false ns.UpdateShade()
+  assert(not ticker.live and not shade.v and shown == 0, "Always on off: still there")
+  -- dragging Intensity shows the shade for a moment even without Always on; only the last timer hides it
+  timers = {}
+  ns.PreviewShade() ns.PreviewShade()
+  assert(shade.v and #timers == 2, "no intensity preview")
+  timers[1]() assert(shade.v, "an earlier timer hid the preview")
+  timers[2]() assert(not shade.v and shown == 0 and not front:IsShown(), "intensity preview stayed")
+  -- the frame type: Auto remembers what it found; a forced one applies
+  local found = ns.fx.geo.detected
+  assert(found == (EASY and "easyframes" or "blizzard"), "detected " .. tostring(found))
+  d.frameLook = EASY and "blizzard" or "easyframes" ns.resolve()
+  assert(ns.fx.geo.profile == d.frameLook and ns.fx.geo.detected == found, "forced frame type")
+  d.frameLook = "auto" ns.resolve()
+  -- /dd pick: the first only opens the panel; again over a frame attaches; Reset goes back
+  for _, f in ipairs(frames) do if f.ev.PLAYER_REGEN_DISABLED then f.scripts.OnEvent(f, "PLAYER_REGEN_DISABLED") end end
+  local other = CreateFrame("Frame", "MyUnitFrame")
+  FOCUS = other
+  SlashCmdList.DYNAMICDAMAGE("pick")
+  local pick = _G.DynamicDamagePicker
+  assert(pick and pick:IsShown() and d.frame == "PlayerFrame", "first pick should only open")
+  SlashCmdList.DYNAMICDAMAGE("pick")
+  assert(d.frame == "MyUnitFrame", "pick did not attach: " .. d.frame)
+  FOCUS = nil SlashCmdList.DYNAMICDAMAGE("pick")
+  assert(d.frame == "MyUnitFrame", "pick over nothing changed the frame")
+  ns.SetFrame("PlayerFrame") pick:Hide()
+  -- Test all: each type once, then three in a row, with its progress; it ends by itself and Stop cancels
+  local hits, real = {}, ns.TestHit
+  ns.TestHit = function(s, amp, big) hits[#hits + 1] = s.key .. "@" .. now real(s, amp, big) end
+  ns.Test("all")
+  local runner = _G.DynamicDamageTestRun
+  assert(runner and runner:IsShown() and runner.scripts.OnUpdate and #hits == 1, "test all did not start")
+  local kinds, secs = {}, 0
+  for i = 1, 60 * 120 do
+    if not runner.scripts.OnUpdate then break end
+    now = now + 1/60 secs = secs + 1/60
+    runner.scripts.OnUpdate(runner, 1/60)
+    if front.scripts.OnUpdate then front.scripts.OnUpdate(front, 1/60) end
+    if runner:IsShown() then kinds[runner.school.txt .. " " .. runner.kind.txt] = true end
+  end
+  assert(not runner:IsShown() and runner.scripts.OnUpdate == nil, "test all did not finish")
+  assert(#hits == 28, "test all hits " .. #hits)
+  local per = {}
+  for _, h in ipairs(hits) do local k = h:match("^%a+") per[k] = (per[k] or 0) + 1 end
+  for _, s in ipairs(ns.SCHOOLS) do assert(per[s.key] == 4, s.key .. " hits " .. tostring(per[s.key])) end
+  assert(kinds["Frost Single hit"] and kinds["Frost Three hits in a row"] and kinds["Arcane Done"], "test all labels")
+  run()
+  hits = {}
+  ns.Test("all") runner:Hide()
+  assert(runner.scripts.OnUpdate == nil and #hits == 1, "Stop did not cancel")
+  ns.TestHit = real
+  run()
+  assert(front.scripts.OnUpdate == nil and shown == 0, "0.13 checks did not end clean: " .. shown)
+  print(string.format("0.13 checks ok; test all takes %.1fs", secs))
+  return nChecks, nButtons, sliders, DynamicDamageDB.minimapAngle, table.concat(out, "\n")
+end
+''')
+d = sys.argv[1]
+load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
+toc = [l.strip() for l in open(os.path.join(d, "DynamicDamage.toc")) if l.strip() and not l.startswith("#") and l.strip().endswith(".lua")]
+chunks = lua.table(*[load(open(os.path.join(d, f), encoding="utf-8").read(), f) for f in toc])
+c, b, s, ang, out = lua.globals().RUN(chunks)
+print(f"files={toc} checkboxes={c} buttons={b} sliders={s} peak_textures_shown={ang}")
+print(out)

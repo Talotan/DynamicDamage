@@ -1,0 +1,14 @@
+package-as: DynamicDamage
+
+ignore:
+  - tests
+  - tools
+  - dev
+  - docs
+  - dist
+  - .github
+  - pyproject.toml
+  - uv.lock
+  - .luacheckrc
+  - stylua.toml
+  - .gitleaks.toml
