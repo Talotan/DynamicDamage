@@ -98,6 +98,7 @@ function CreateFrame(kind, name, parent, template)
   f.SetShown = function(s, v) if v then s:Show() else s:Hide() end end
   f.GetChecked = function(s) return s.checked end
   f.SetChecked = function(s, v) s.checked = v end
+  f.SetEnabled = function(s, v) s.enabled = v and true or false end
   f.SetValue = function(s, v) s.val = v if s.scripts.OnValueChanged then s.scripts.OnValueChanged(s, v) end end
   f.GetValue = function(s) return s.val end
   f.GetName = function() return name end
@@ -227,6 +228,38 @@ function RUN(chunks)
   assert(canvasChecks == nChecks, "Settings copy has " .. canvasChecks .. " ticks, the window " .. nChecks)
   CATEGORIES[1].panel:Hide() CATEGORIES[1].panel:Show()
   assert(#frames - before > 0 and canvasChecks > 0, "Settings copy built twice or empty")
+  -- rows under a "Show" tickbox go dead while it's off: in the window and the Settings copy, and on the click itself
+  local function dead()
+    local n = 0
+    for _, f in ipairs(frames) do if rawget(f, "enabled") == false then n = n + 1 end end
+    return n
+  end
+  ns.RefreshOptions()
+  assert(d.shade and d.numbers and dead() == 0, "rows dead with everything on: " .. dead())
+  -- the boxes are refreshed, so clicking one and back again leaves its setting as it was
+  local function showBox(key)
+    local was = d[key]
+    for _, f in ipairs(frames) do
+      if f.kind == "CheckButton" then
+        local before = f.checked
+        f.checked = not before f.scripts.OnClick(f)
+        local mine = d[key] ~= was
+        f.checked = before f.scripts.OnClick(f)
+        if mine then return f end
+      end
+    end
+    error("no tickbox for " .. key)
+  end
+  -- shade: Always on and Intensity. numbers: two ticks, two dropdowns, a slider and Preview. Twice, for both copies
+  for _, case in ipairs({ { "shade", 4 }, { "numbers", 12 } }) do
+    local key, n = case[1], case[2]
+    local box = showBox(key)
+    box.checked = false box.scripts.OnClick(box)
+    assert(d[key] == false and dead() == n, key .. " off: " .. dead() .. " dead rows, wanted " .. n)
+    box.checked = true box.scripts.OnClick(box)
+    assert(d[key] == true and dead() == 0, key .. " on again: " .. dead() .. " still dead")
+  end
+  ns.RefreshOptions()
   -- hide combat glow (on by default): the red status glow and the threat glow are hidden after Blizzard shows them;
   -- the gold resting glow stays; turned off, the combat glow comes back at once
   assert(d.hideCombatGlow == true and d.numbers == true and d.numSize == 20 and d.numOutline == "THICKOUTLINE", "number defaults")

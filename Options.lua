@@ -4,8 +4,9 @@
 -- AddOns. Both are built from the same Forever widgets as XPOrbs' Settings page: MinimalSliderWithSteppers sliders,
 -- a stepper dropdown, SettingsCheckboxTemplate ticks, UIPanelButtonTemplate buttons. The window lays the sections out
 -- in two columns inside a ButtonFrameTemplate border; the Settings copy stacks them in one scrolling column. Every
--- control refreshes both. The window closes when combat starts (it can be reopened, and closed, during the fight); it
--- drags by the title bar only and can never stay stuck to the cursor.
+-- control refreshes both. Rows under a section's "Show" tickbox grey out while it's off. The window closes when
+-- combat starts (it can be reopened, and closed, during the fight); it drags by the title bar only and can never
+-- stay stuck to the cursor.
 local _, ns = ...
 
 local W, ROW = 420, 30 -- W: one column's width
@@ -121,14 +122,43 @@ local function note(parent, str, x, y)
     return fs
 end
 
+-- Rows under a section's "Show" tickbox grey out and stop working while it's off, as the Settings panel's dependent
+-- rows do. Each row builder below returns enable(on); dependsOn ties a section's rows to the setting.
+local WHITE, GOLD, GREY = { 1, 1, 1 }, { 1, 0.82, 0 }, { 0.5, 0.5, 0.5 }
+
+local function tint(fs, on, colour)
+    local c = on and colour or GREY
+    fs:SetTextColor(c[1], c[2], c[3])
+end
+
+local function enableWidget(w, on)
+    -- grey the art first: a widget's own SetEnabled then sets its arrows as it wants them
+    if w.DesaturateHierarchy then pcall(w.DesaturateHierarchy, w, on and 0 or 1) end
+    if w.SetEnabled then pcall(w.SetEnabled, w, on) end
+end
+
+-- call after the rows are built: refreshers run in order, so this has the last word over theirs
+local function dependsOn(key, rows)
+    refreshers[#refreshers + 1] = function()
+        local on = ns.db[key] and true or false
+        for _, enable in ipairs(rows) do enable(on) end
+    end
+end
+
 -- a ticked row: its name, the box, and a short note beside it
 local function checkRow(parent, y, text, key, hint, onSet)
-    label(parent, text, LABEL_X, y)
-    check(parent, BOX_X, y, function() return ns.db[key] end, function(on)
+    local name = label(parent, text, LABEL_X, y)
+    local cb = check(parent, BOX_X, y, function() return ns.db[key] end, function(on)
         ns.db[key] = on
         if onSet then pcall(onSet, on) end
     end)
-    if hint then note(parent, hint, CTRL_X + 24, y) end
+    local extra
+    if hint then extra = note(parent, hint, CTRL_X + 24, y) end
+    return function(on)
+        tint(name, on, WHITE)
+        enableWidget(cb, on)
+        if extra then extra:SetAlpha(on and 1 or 0.5) end
+    end
 end
 
 local function button(parent, str, w, x, y, onClick)
@@ -237,7 +267,7 @@ end
 -- step: 0.1 unless given (1 = whole numbers); onSet(v) runs after a change.
 local function sliderRow(parent, y, text, key, lo, hi, def, fmt, resetTip, step, onSet)
     step = step or 0.1
-    label(parent, text, LABEL_X, y)
+    local name = label(parent, text, LABEL_X, y)
     local s = newSlider(parent)
     s:SetSize(150, 20)
     s:SetPoint("LEFT", parent, "TOPLEFT", CTRL_X - 6, y)
@@ -265,6 +295,12 @@ local function sliderRow(parent, y, text, key, lo, hi, def, fmt, resetTip, step,
             ns.db[key] = def
             if onSet then pcall(onSet, def) end
         end)
+    return function(on)
+        tint(name, on, WHITE)
+        tint(value, on, GOLD)
+        enableWidget(s, on)
+        if not on then icon:Hide() end -- nothing to revert while the row is off
+    end
 end
 
 local function percent(v) return string.format("%d%%", math.floor(v * 100 + 0.5)) end
@@ -277,7 +313,13 @@ end
 -- choices: { {value, text}, ... } or a function returning one (read again each time the menu opens); key: the
 -- SavedVariables field it edits; onPick(v) runs after a pick.
 local function dropdownRow(parent, y, text, choices, key, onPick)
-    label(parent, text, LABEL_X, y)
+    local name = label(parent, text, LABEL_X, y)
+    local function enabler(w)
+        return function(on)
+            tint(name, on, WHITE)
+            enableWidget(w, on)
+        end
+    end
     local list = type(choices) == "function" and choices or function() return choices end
     local function current() return ns.db[key] end
     local function pick(v)
@@ -313,7 +355,7 @@ local function dropdownRow(parent, y, text, choices, key, onPick)
         local made, dd, host = pcall(build)
         if made and dd and pcall(dd.SetupMenu, dd, setup) then
             refreshers[#refreshers + 1] = function() if dd.GenerateMenu then dd:GenerateMenu() end end
-            return
+            return enabler(host) -- the stepper frame enables its dropdown and arrows together
         end
         if made and host then pcall(host.Hide, host) end
     end
@@ -328,6 +370,7 @@ local function dropdownRow(parent, y, text, choices, key, onPick)
     refreshers[#refreshers + 1] = function()
         for _, c in ipairs(list()) do if c[1] == current() then b:SetText(c[2]) end end
     end
+    return enabler(b)
 end
 
 -- Sections -------------------------------------------------------------------------
@@ -381,14 +424,18 @@ local function shadeSection(col, y)
     local function apply() if ns.UpdateShade then ns.UpdateShade() end end
     header(col, "Background shade", y)
     y = y - 38
-    checkRow(col, y, "Show", "shade", "darkens the ground behind the frame", apply)
+    checkRow(col, y, "Show", "shade", "darkens the ground behind the frame", function()
+        apply()
+        refreshAll()
+    end)
     y = y - ROW
-    checkRow(col, y, "Always on", "shadeAlways", "stays on between hits too", apply)
+    local rows = { checkRow(col, y, "Always on", "shadeAlways", "stays on between hits too", apply) }
     y = y - ROW - 2
-    sliderRow(col, y, "Intensity", "shadeStrength", 0.2, 2, 1, percent, "Reset to 100%", 0.1, function()
+    rows[2] = sliderRow(col, y, "Intensity", "shadeStrength", 0.2, 2, 1, percent, "Reset to 100%", 0.1, function()
         apply()
         if ns.PreviewShade then ns.PreviewShade() end
     end)
+    dependsOn("shade", rows)
     return y - 22
 end
 
@@ -428,22 +475,31 @@ local function numbersSection(col, y)
     y = y - 38
     checkRow(col, y, "Show", "numbers", "on the portrait, in place of the frame's own", function()
         if ns.UpdateBlizzardNumbers then ns.UpdateBlizzardNumbers() end
+        refreshAll()
     end)
     y = y - ROW
-    checkRow(col, y, "Scrolling", "numScroll", "the number drifts upward", preview)
+    local rows = {}
+    local function add(enable) rows[#rows + 1] = enable end
+    add(checkRow(col, y, "Scrolling", "numScroll", "the number drifts upward", preview))
     y = y - ROW
-    checkRow(col, y, "Colours", "numColours", "damage tinted by its school", preview)
+    add(checkRow(col, y, "Colours", "numColours", "damage tinted by its school", preview))
     y = y - ROW
-    dropdownRow(col, y, "Font", function() return ns.FontChoices and ns.FontChoices() or {} end, "numFont", preview)
+    local fonts = function() return ns.FontChoices and ns.FontChoices() or {} end
+    add(dropdownRow(col, y, "Font", fonts, "numFont", preview))
     y = y - ROW - 2
-    sliderRow(col, y, "Size", "numSize", NUM.SIZE_MIN, NUM.SIZE_MAX, NUM.SIZE_DEF,
-        function(v) return string.format("%d", v) end, "Reset to " .. NUM.SIZE_DEF, 1, preview)
+    add(sliderRow(col, y, "Size", "numSize", NUM.SIZE_MIN, NUM.SIZE_MAX, NUM.SIZE_DEF,
+        function(v) return string.format("%d", v) end, "Reset to " .. NUM.SIZE_DEF, 1, preview))
     y = y - ROW - 4
-    dropdownRow(col, y, "Outline", NUM.OUTLINES, "numOutline", preview)
+    add(dropdownRow(col, y, "Outline", NUM.OUTLINES, "numOutline", preview))
     y = y - ROW - 2
-    button(col, "Preview", 110, LABEL_X - 4, y, preview)
+    local show = button(col, "Preview", 110, LABEL_X - 4, y, preview)
     y = y - 22
-    note(col, "Each press shows the next one: a hit, a crit, a dodge, a parry.", LABEL_X, y)
+    local hint = note(col, "Each press shows the next one: a hit, a crit, a dodge, a parry.", LABEL_X, y)
+    add(function(on)
+        if show.SetEnabled then show:SetEnabled(on) end
+        hint:SetAlpha(on and 1 or 0.5)
+    end)
+    dependsOn("numbers", rows)
     return y - 12
 end
 
