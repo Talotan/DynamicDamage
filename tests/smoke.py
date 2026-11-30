@@ -108,7 +108,13 @@ function CreateFrame(kind, name, parent, template)
 end
 if CLIENT ~= "bare" then C_Texture = { GetAtlasInfo = function() return {} end } end
 UIParent = CreateFrame("Frame") PlayerFrame = CreateFrame("Frame", "PlayerFrame")
-PlayerFrame.portrait = newTex() PlayerFrame.portrait.GetCenter = function() return 100, 100 end
+-- one coherent layout, scale 1: the portrait 100..160 x 140..200; every frame reads left 100, right 300, top 200
+local function box(o, l, r, t, b)
+  o.GetLeft = function() return l end o.GetRight = function() return r end o.GetTop = function() return t end
+  o.GetBottom = function() return b end o.GetEffectiveScale = function() return 1 end
+  o.GetCenter = function() return (l + r) / 2, (t + b) / 2 end
+end
+PlayerFrame.portrait = newTex() box(PlayerFrame.portrait, 100, 160, 200, 140)
 local hb = CreateFrame("StatusBar") local fillTex = newTex() FILL_TEX = fillTex hb.GetStatusBarTexture = function() return fillTex end
 function PlayerFrame_GetHealthBar() return hb end
 local mana = CreateFrame("StatusBar") mana.GetBottom = function() return 176 end
@@ -117,8 +123,8 @@ function PlayerFrame_GetManaBar() return mana end
 local hbc = CreateFrame("Frame") hbc.GetTop = function() return 195 end hbc.GetBottom = function() return 180 end
 hbc.GetHeight = function() return 15 end hbc.GetWidth = function() return 124 end
 function PlayerFrame_GetHealthBarContainer() return hbc end
-local badge = obj({ IsShown = function() return true end, GetCenter = function() return 79, 74 end,
-  GetWidth = function() return 30 end, GetHeight = function() return 30 end })
+local badge = obj({ IsShown = function() return true end, GetObjectType = function() return "Texture" end })
+box(badge, 94, 124, 159, 129) -- 0.35 P left of the portrait's centre and 0.433 P below it
 -- Blizzard's own glows and portrait text: plain objects (not counted in `shown`), Show/Hide tracked
 local function blizz() local t = obj({ v = false }) t.Show = function(s) s.v = true end t.Hide = function(s) s.v = false end
   t.IsShown = function(s) return s.v end return t end

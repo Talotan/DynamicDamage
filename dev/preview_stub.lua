@@ -140,7 +140,16 @@ end
 
 -- Geometry -------------------------------------------------------------------------------
 -- A rect is l, r, t, b in WoW coordinates (t > b). Anchors give the edges; a missing edge pair
--- is completed from the explicit size.
+-- is completed from the explicit size. Internally rects are in scene pixels ("screen"); as in WoW, a
+-- region's anchor offsets and size are in its own units (x its effective scale on screen), and its
+-- GetLeft/GetWidth/... answer in its own units (screen / its effective scale). Scene `fixed` rects are
+-- screen pixels whatever the scale.
+
+local function effScale(o)
+    local k = 1
+    while o do k = k * (o._r.scale or 1) o = o._r.parent end
+    return k
+end
 
 local function hrole(p) if p:find("LEFT") then return "L" elseif p:find("RIGHT") then return "R" end return "C" end
 local function vrole(p) if p:find("TOP") then return "T" elseif p:find("BOTTOM") then return "B" end return "M" end
@@ -161,6 +170,7 @@ rectOf = function(o, stack)
     if r.fixed then return r.fixed[1], r.fixed[2], r.fixed[3], r.fixed[4] end
     if #r.points == 0 or stack[o] then return nil end
     stack[o] = true
+    local k = effScale(o)
     local hx, vy = {}, {}
     for _, p in ipairs(r.points) do
         local rel = p.rel or r.parent
@@ -170,16 +180,23 @@ rectOf = function(o, stack)
         local hr, vr = hrole(p.relPoint), vrole(p.relPoint)
         local ax = (hr == "L" and rl) or (hr == "R" and rr) or (rl + rr) / 2
         local ay = (vr == "T" and rt) or (vr == "B" and rb) or (rt + rb) / 2
-        hx[hrole(p.point)] = ax + p.x
-        vy[vrole(p.point)] = ay + p.y
+        hx[hrole(p.point)] = ax + p.x * k
+        vy[vrole(p.point)] = ay + p.y * k
     end
     stack[o] = nil
-    local l, rr = solve(hx, r.w, "L", "C", "R")
-    local b, t = solve(vy, r.h, "B", "M", "T")
+    local l, rr = solve(hx, r.w and r.w * k, "L", "C", "R")
+    local b, t = solve(vy, r.h and r.h * k, "B", "M", "T")
     if not (l and b) then return nil end
     return l, rr, t, b
 end
 local function rect(o) return rectOf(o, {}) end
+-- the rect in the region's own units, as WoW's getters answer
+local function ownRect(o)
+    local l, r, t, b = rect(o)
+    if not l then return end
+    local k = effScale(o)
+    return l / k, r / k, t / k, b / k
+end
 
 local function effShown(o)
     while o do
@@ -252,26 +269,26 @@ function Methods.SetSize(s, w, h) s._r.w, s._r.h = w, h end
 function Methods.SetWidth(s, w) s._r.w = w end
 function Methods.SetHeight(s, h) s._r.h = h end
 function Methods.GetWidth(s)
-    local l, r = rect(s)
+    local l, r = ownRect(s)
     if l then return r - l end
     return s._r.w or 0
 end
 function Methods.GetHeight(s)
-    local l, r, t, b = rect(s)
+    local l, r, t, b = ownRect(s)
     if l then return t - b end
     return s._r.h or 0
 end
 function Methods.GetSize(s) return s:GetWidth(), s:GetHeight() end
-function Methods.GetLeft(s) local l = rect(s) return l end
-function Methods.GetRight(s) local l, r = rect(s) return r end
-function Methods.GetTop(s) local l, r, t = rect(s) return t end
-function Methods.GetBottom(s) local l, r, t, b = rect(s) return b end
+function Methods.GetLeft(s) local l = ownRect(s) return l end
+function Methods.GetRight(s) local l, r = ownRect(s) return r end
+function Methods.GetTop(s) local l, r, t = ownRect(s) return t end
+function Methods.GetBottom(s) local l, r, t, b = ownRect(s) return b end
 function Methods.GetCenter(s)
-    local l, r, t, b = rect(s)
+    local l, r, t, b = ownRect(s)
     if l then return (l + r) / 2, (t + b) / 2 end
 end
 function Methods.GetRect(s)
-    local l, r, t, b = rect(s)
+    local l, r, t, b = ownRect(s)
     if l then return l, b, r - l, t - b end
 end
 
@@ -559,6 +576,9 @@ function PV.scene(opts)
     PlayerFrame = newFrame("Frame", "PlayerFrame", UIParent, true)
     if blizz then fix(PlayerFrame, 140, 110, 410, 215) else fix(PlayerFrame, 150, 115, 410, 200) end
     PlayerFrame._r.strata, PlayerFrame._r.level = "LOW", 2
+    -- opts.scale: PlayerFrame's own scale (Edit Mode's frame size). Its art stays the same on screen, so a correct
+    -- addon renders the same at any scale; only the numbers its regions report change
+    PlayerFrame._r.scale = opts.scale or 1
 
     -- EasyFrames: the texture reaches the ring's outer edge. Blizzard: 74 px (1.234 px per unit), its ring is wider
     local portrait = newTexture("Texture", nil, PlayerFrame, "ARTWORK")
@@ -574,7 +594,7 @@ function PV.scene(opts)
     fill._r.strict = true
     fill:SetPoint("TOPLEFT", hb, "TOPLEFT", 0, 0)
     fill:SetPoint("BOTTOMLEFT", hb, "BOTTOMLEFT", 0, 0)
-    fill:SetWidth((blizz and 153 or 155) * PV.health)
+    fill:SetWidth((blizz and 153 or 155) * PV.health / PlayerFrame._r.scale) -- own units: the same on screen
     hb.GetStatusBarTexture = function() return fill end
     PV.healthBar, PV.fill = hb, fill
     PlayerFrame_GetHealthBar = function() return hb end
@@ -714,7 +734,7 @@ function PV.dump()
             local rc = rectTable(o)
             r.w, r.h = w, h
             if rc then
-                texts[#texts + 1] = { text = r.text, font = r.font, size = r.fontSize, flags = r.fontFlags or "",
+                texts[#texts + 1] = { text = r.text, font = r.font, size = r.fontSize * effScale(o), flags = r.fontFlags or "",
                     color = r.tcol or { 1, 1, 1, 1 }, alpha = r.alpha * alphaOf(r.parent),
                     x = (rc[1] + rc[2]) / 2, y = (rc[3] + rc[4]) / 2 }
             end

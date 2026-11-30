@@ -25,8 +25,6 @@ local floor, min, max, sin, cos, exp, sqrt, random, pi, atan2 =
 
 local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
 fx.secret = secret
--- a readable number, or nil (secret, missing)
-local function num(v) if v ~= nil and not secret(v) and type(v) == "number" then return v end end
 
 -- Baked-in look (the old "Bold" edge style): glow alpha, particle rate and size multipliers.
 local LOOK = { glow = 1.35, rate = 1.7, size = 1.25 }
@@ -56,25 +54,6 @@ backClip:SetClipsChildren(true)
 local mask = pf:CreateMaskTexture()
 mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 mask:SetAllPoints(pf)
-
--- Frame looks: what the art can't tell us in game, measured from in-game captures, in portrait units (P):
---   inner  the face window inside the metal ring, as a share of the portrait texture's width. Things that live on
---          the face (rim strikes, the frost) are masked to it, so they sit just inside the ring.
---   top    the frame's upper edge right of the portrait, down from the portrait's top; nil = the health bar's top
---   below  the frame's border under the mana bar (its lower edge = the mana bar's bottom + this)
---   vineIn nature's vines move this far in from the frame's edges, so their stems tuck behind a border
---   badge  the level badge (centre x, y from the portrait's centre, y up; radius), when it can't be measured
---   sil    suffix of the silhouette textures (dd-halo, dd-rim, dd-shade): the portrait disc plus the frame's band
--- EasyFrames (2560x1440 clip): the ring's inner edge at 0.83, a small badge low left, the name floats over the bar.
--- Blizzard's Forever frame (1.60.1 screenshot, P = 74 px; /dd geo in game agrees on the bars to 0.01P): a thinner
--- ring reaching past the portrait (window 0.87, outer edge 1.09), a bigger badge lower down, a framed name box on
--- top of the bars (its top 0.11P down) and a bronze border 0.06P under the mana bar.
-local PROFILES = {
-    easyframes = { inner = 0.8, badge = { -0.34, -0.35, 0.18 }, sil = "" },
-    blizzard = { inner = 0.87, top = 0.11, below = 0.06, vineIn = 0.04, badge = { -0.35, -0.43, 0.25 }, sil = "-b" },
-}
-PROFILES.custom = PROFILES.easyframes -- another frame picked with /dd frame: the old look
-fx.PROFILES = PROFILES
 
 local maskIn = pf:CreateMaskTexture()
 maskIn:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
@@ -107,11 +86,8 @@ fallbackFill:SetAllPoints(bc)
 fx.root, fx.pf, fx.bc, fx.bf, fx.art, fx.back, fx.backClip = root, pf, bc, bf, art, back, backClip
 fx.bfc = bfc
 
--- Sizes measured in resolve(). Never measure bc/bf/fill: the fill's rect follows your (secret) health, so anything
--- anchored to it measures as a secret number. bt/bb: health bar top/bottom, mb: the frame's lower edge (the mana
--- bar's bottom, else the health bar's), tt: the frame's upper edge right of the portrait (the name box on Blizzard's
--- frame, else bt), all measured down from the art's top. inner: the face window (P). bx, by, br: the level badge
--- (P, from the portrait's centre, y up); badgeFrom: "measured" or "assumed". profile: which look (PROFILES).
+-- Sizes from resolve() (logic/Layout.lua says what each is), all in our own units. Never measure bc/bf/fill: the
+-- fill's rect follows your (secret) health, so anything anchored to it measures as a secret number.
 local geo = { P = 0, B = 0, W = 0, A = 0, H = 0, bt = 0, bb = 0, mb = 0, tt = 0, inner = 0.8, vineIn = 0,
     bx = -0.34, by = -0.35, br = 0.18, badgeFrom = "assumed", profile = "easyframes", provisional = false }
 fx.geo = geo
@@ -127,25 +103,6 @@ local function setSilhouette(suffix)
     for _, e in ipairs(silTex) do e.t:SetTexture(silFile(e.base)) end
 end
 
--- The level badge on Blizzard's frame is plain art (LevelBackgroundCircle): safe to measure. Returns x, y, r in P
--- relative to the portrait's centre (y up), or nil. Its atlas has margin round the circle: in game it measured
--- r 0.32P where the drawn circle is 0.25P, so the radius is scaled by BADGE_ART.
-local BADGE_ART = 0.78
-local function measureBadge(f, p, P)
-    local content = f.PlayerFrameContent
-    local main = type(content) == "table" and content.PlayerFrameContentMain
-    local lc = type(main) == "table" and main.LevelBackgroundCircle
-    if not (type(lc) == "table" and lc.GetCenter and lc:IsShown() and p.GetCenter) then return end
-    local cx, cy = lc:GetCenter()
-    local px, py = p:GetCenter()
-    cx, cy, px, py = num(cx), num(cy), num(px), num(py)
-    local w, h = num(lc:GetWidth()), num(lc:GetHeight())
-    if not (cx and cy and px and py and w and h) then return end
-    local x, y, r = (cx - px) / P, (cy - py) / P, min(w, h) / 2 / P * BADGE_ART
-    if x * x + y * y > 1 or r < 0.05 or r > 0.5 then return end -- not where a level badge would be
-    return x, y, r
-end
-
 function fx.placeBadge()
     local P = geo.P
     local q = BADGE_Q * geo.br * P
@@ -156,72 +113,31 @@ function fx.placeBadge()
     end
 end
 
--- forceLook: "blizzard" / "easyframes" (the /dd framelook override), else detected
-function fx.resolve(frameName, forceLook)
-    local f = _G[frameName] or PlayerFrame
-    if not (f and f.GetCenter) then return false end
-    fx.target = f
-    local p, b, m, box
-    local look = "custom"
-    if f == PlayerFrame then
-        p = PlayerFrame.portrait
-            or (PlayerFrame.PlayerFrameContainer and PlayerFrame.PlayerFrameContainer.PlayerPortrait)
-        -- EasyFrames draws its own (taller, higher) bar and hides Blizzard's under it
-        local ef = PlayerFrame.EasyFrames
-        local efBar = type(ef) == "table" and type(ef.healthbar) == "table" and ef.healthbar
-        if efBar and efBar:IsShown() then
-            b, look = efBar, "easyframes"
-        else
-            b, look = (PlayerFrame_GetHealthBar and PlayerFrame_GetHealthBar()) or PlayerFrameHealthBar, "blizzard"
-            -- Blizzard's StatusBar is 20 tall, masked to its 15-tall container: the container is what shows
-            box = PlayerFrame_GetHealthBarContainer and PlayerFrame_GetHealthBarContainer()
-        end
-        local efMana = type(ef) == "table" and type(ef.manabar) == "table" and ef.manabar
-        m = (efMana and efMana:IsShown() and efMana) or (PlayerFrame_GetManaBar and PlayerFrame_GetManaBar())
-    else
-        p = f.portrait or f.Portrait
-        b = f.healthbar or f.healthBar or f.HealthBar or f.Health
-        m = f.manabar or f.manaBar or f.ManaBar or f.Power
-        -- a picked frame may use these names for something else: only regions count
-        if type(p) ~= "table" then p = nil end
-        if type(b) ~= "table" then b = nil end
-        if type(m) ~= "table" then m = nil end
-    end
-    geo.detected = look -- what Automatic would use (the options show it)
-    if PROFILES[forceLook] then look = forceLook end
-    local prof = PROFILES[look]
-    geo.profile = look
-    pf:ClearAllPoints(); bc:ClearAllPoints(); bf:ClearAllPoints()
-    local pw = p and p.GetWidth and num(p:GetWidth())
-    if pw and pw > 4 then
-        pf:SetAllPoints(p)
-        geo.P = pw
-    else -- no portrait: a square at the frame's left end
-        local h = max(20, num(f:GetHeight()) or 40)
-        pf:SetPoint("LEFT", f, "LEFT", 0, 0)
-        pf:SetSize(h, h)
-        geo.P = h
-    end
+-- Lay the holders over a frame descriptor (Frames.lua). Only anchors and copies numbers: Frames.lua measured them.
+function fx.resolve(desc)
+    if not (desc and desc.frame) then return false end
+    local f = desc.frame
+    fx.target, fx.desc = f, desc
+    for k, v in pairs(desc.geo) do geo[k] = v end
     local P = geo.P
-    geo.inner = prof.inner
+    local p = desc.portrait
+    pf:ClearAllPoints(); bc:ClearAllPoints(); bf:ClearAllPoints()
+    if geo.stand then -- no measurable portrait: a stand-in square at the frame's left end
+        pf:SetPoint("LEFT", f, "LEFT", 0, 0)
+        pf:SetSize(P, P)
+    else
+        pf:SetAllPoints(p)
+    end
     maskIn:SetSize(P * geo.inner, P * geo.inner)
-    local hasBar = b and b.GetStatusBarTexture and b:GetStatusBarTexture()
-    if hasBar then
-        fx.fill = b:GetStatusBarTexture() -- anchor to it, never measure it (follows secret health)
-        -- the visible bar: EasyFrames' own one, Blizzard's container; geometry reads come from it too
-        fx.bar = b -- the StatusBar, for /dd layers
-        if not (type(box) == "table" and box.GetWidth and num(box:GetWidth())) then box = b end
-        b = box
-        bc:SetAllPoints(b)
-        geo.W = max(8, num(b:GetWidth()) or 100)
-        geo.B = max(4, num(b:GetHeight()) or 12)
+    local h = desc.health
+    if h then
+        fx.fill = h.fill -- anchor to it, never measure it (follows secret health)
+        fx.bar = h.bar -- the StatusBar, for /dd layers
+        bc:SetAllPoints(h.anchor)
     else -- no bar: a strip right of the portrait
         bc:SetPoint("LEFT", pf, "RIGHT", 4, 0)
         bc:SetPoint("RIGHT", f, "RIGHT", 0, 0)
-        geo.B = max(8, P * 0.3)
         bc:SetHeight(geo.B)
-        local fr, pr = num(f:GetRight()), num(pf:GetRight())
-        geo.W = (fr and pr and fr > pr) and (fr - pr - 4) or P * 3
         fx.fill = fallbackFill
         fx.bar = nil
     end
@@ -232,32 +148,8 @@ function fx.resolve(frameName, forceLook)
     art:ClearAllPoints()
     art:SetPoint("TOPLEFT", pf, "TOPLEFT", 0, 0)
     art:SetPoint("BOTTOMLEFT", pf, "BOTTOMLEFT", 0, 0)
-    local l, top = num(pf:GetLeft()), num(pf:GetTop())
-    local r = hasBar and b.GetRight and num(b:GetRight()) -- the bar itself, not the fill
-    geo.A = (l and r and r > l) and (r - l) or max(40, P * 4)
-    -- not laid out yet (at login, or a replacement still building): these sizes are stand-ins, so Core measures again
-    local noPortrait = (p and p.GetWidth and not (pw and pw > 4)) and true or false
-    geo.provisional = noPortrait or not (l and top) or ((hasBar and not (r and l and r > l)) and true or false)
-    fx.portrait, fx.barBox = p, hasBar and b or nil
-    geo.H = P
-    local bt = hasBar and b.GetTop and num(b:GetTop())
-    local bb = hasBar and b.GetBottom and num(b:GetBottom())
-    geo.bt = (top and bt and top - bt >= 0 and top - bt < P) and (top - bt) or P * 0.2
-    geo.bb = (top and bb and top - bb > geo.bt and top - bb <= P * 1.2) and (top - bb) or P * 0.62
-    -- the mana bar's own frame (never its fill: the player's power is secret too)
-    local mbot = type(m) == "table" and m.GetBottom and m.IsShown and m:IsShown() and num(m:GetBottom())
-    geo.mb = (top and mbot and top - mbot > geo.bb and top - mbot <= P * 1.4) and (top - mbot) or geo.bb
-    geo.mb = geo.mb + (prof.below or 0) * P
-    geo.tt = prof.top and min(geo.bt, prof.top * P) or geo.bt
-    geo.vineIn = (prof.vineIn or 0) * P
-    local bx, by, br
-    if look == "blizzard" and p then bx, by, br = measureBadge(f, p, P) end
-    if bx then
-        geo.bx, geo.by, geo.br, geo.badgeFrom = bx, by, br, "measured"
-    else
-        geo.bx, geo.by, geo.br, geo.badgeFrom = prof.badge[1], prof.badge[2], prof.badge[3], "assumed"
-    end
-    setSilhouette(prof.sil)
+    fx.portrait, fx.barBox = p, h and h.anchor or nil
+    setSilhouette(desc.sil or "")
     art:SetWidth(geo.A)
     back:ClearAllPoints()
     back:SetPoint("TOPLEFT", art, "TOPLEFT", -HALO.mx * P, HALO.my * P)
@@ -322,17 +214,7 @@ function fx.layer(force)
 end
 
 -- A region's rect in UIParent units (y up), or nil when any of it can't be read (unlaid, secret).
-function fx.uiRect(o)
-    if not (o and o.GetLeft) then return end
-    -- a texture's scale is its frame's
-    local scaled = o.GetEffectiveScale and o or (o.GetParent and o:GetParent())
-    if not scaled then return end
-    local ui, s = num(UIParent:GetEffectiveScale()), num(scaled:GetEffectiveScale())
-    local l, r, t, b = num(o:GetLeft()), num(o:GetRight()), num(o:GetTop()), num(o:GetBottom())
-    if not (ui and ui > 0 and s and l and r and t and b and r > l and t > b) then return end
-    local k = s / ui
-    return { l = l * k, r = r * k, t = t * k, b = b * k }
-end
+function fx.uiRect(o) return ns.frames.rect(o) end
 
 -- The frame's visible art (portrait and bars) in UIParent units, with p = the portrait's size; nil when unreadable.
 -- For placing our own panels beside it. Without a portrait, the whole frame.

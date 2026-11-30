@@ -63,8 +63,17 @@ function ns.missing(what)
     say(what .. " is missing on this client, using a plain stand-in")
 end
 
-local function safeResolve()
-    local ok, res = pcall(fx.resolve, db and db.frame, db and db.frameLook)
+-- Find the frame (Frames.lua) and lay the holders over it. force = false: only when something about the frame
+-- changed (or it wasn't laid out yet); otherwise measure afresh.
+local function attach(force)
+    local desc, changed = ns.frames.get(db and db.frame, db and db.frameLook, fx.root, force ~= false)
+    if not desc then return false end
+    if changed or not fx.target then return fx.resolve(desc) end
+    return true
+end
+
+local function safeResolve(force)
+    local ok, res = pcall(attach, force)
     if ok then return res end
     if not ns.resolveWarned then
         ns.resolveWarned = true
@@ -225,7 +234,7 @@ local function restTick()
     ticks = ticks + 1
     -- every 2 s, re-anchor: a frame replacement may have laid out (or resized) after login; every tick while what we
     -- measured was only a stand-in
-    if not fx.target or fx.geo.provisional or ticks % 8 == 0 then safeResolve() end
+    if not fx.target or fx.geo.provisional or ticks % 8 == 0 then safeResolve(false) end
     restNow()
 end
 

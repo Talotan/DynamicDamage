@@ -183,7 +183,7 @@ function ns.ShowNumber(action, flag, amount, smask, delay)
     if not (db and db.numbers) then return end
     local str, mult, c = describe(action, flag, amount, smask)
     if str == nil then return end
-    if not fx.target and ns.resolve then ns.resolve() end
+    if ns.resolve then ns.resolve(false) end -- only measures if the frame changed
     setFont(mult)
     text:SetText(str)
     text:SetTextColor(c[1], c[2], c[3])

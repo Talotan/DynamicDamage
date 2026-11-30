@@ -9,6 +9,8 @@
 
 Templates.xml
 logic/Place.lua
+logic/Layout.lua
+Frames.lua
 Fx.lua
 #@do-not-package@
 dev/Probe.lua

@@ -507,7 +507,7 @@ def run_school(args, school, wanted, on_capture):
     with open(STUB, encoding="utf-8") as fh:
         loader(fh.read(), "@preview_stub.lua")()
     PV = lua.globals().PV
-    PV.scene(to_lua(lua, {"W": 560, "H": 280, "health": args.health, "frame": args.frame}))
+    PV.scene(to_lua(lua, {"W": 560, "H": 280, "health": args.health, "frame": args.frame, "scale": args.frame_scale}))
 
     name, files, saved = parse_toc(args.addon)
     ns = lua.table()
@@ -607,6 +607,8 @@ def main():
     ap.add_argument("--health", type=float, default=1.0, help="health bar fill fraction 0..1")
     ap.add_argument("--frame", default="easyframes", choices=sorted(SCENES),
                     help="player frame: easyframes (wood.png, from a clip) or blizzard (blizzard.png, the default frame)")
+    ap.add_argument("--frame-scale", type=float, default=1.0,
+                    help="PlayerFrame's own scale (Edit Mode size; 2 = 200%%): the art stays put, the numbers change")
     ap.add_argument("--burst", action="store_true", help="default scenario: test <school> burst")
     ap.add_argument("--big", action="store_true", help="default scenario: test <school> big")
     ap.add_argument("--gif", action="store_true", help="also write a 30 fps GIF (and MP4 if ffmpeg exists), 0..3.5 s, first bg")
