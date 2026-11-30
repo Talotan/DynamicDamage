@@ -6,6 +6,7 @@
 ## IconTexture: Interface\Icons\Spell_Nature_ElementalPrecision_1
 ## AddonCompartmentFunc: DynamicDamage_OnAddonCompartmentClick
 ## SavedVariables: DynamicDamageDB
+## OptionalDeps: EasyFrames, EllesmereUI, EllesmereUIUnitFrames, FlareUI, DaylightUI, DaylightUI_UnitFrames, EnhanceQoL, EnhanceQoLUnitFrames
 
 Templates.xml
 logic/Place.lua

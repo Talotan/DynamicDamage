@@ -344,8 +344,9 @@ function fx.describeGeo()
     local P = geo.P
     local function u(v) return P > 0 and string.format("%.2f", v / P) or "-" end
     return string.format("%s, P %.1f, window %.2f, top %s, bar %s-%s, mana bottom %s, bar end %s, "
-        .. "badge %.2f,%.2f r%.2f (%s)%s", geo.profile, P, geo.inner, u(geo.tt), u(geo.bt), u(geo.bb), u(geo.mb),
-        u(geo.A), geo.bx, geo.by, geo.br, geo.badgeFrom, geo.provisional and ", not laid out yet" or "")
+        .. "badge %.2f,%.2f r%.2f (%s), %s, bar from %s%s", geo.profile, P, geo.inner, u(geo.tt), u(geo.bt),
+        u(geo.bb), u(geo.mb), u(geo.A), geo.bx, geo.by, geo.br, geo.badgeFrom, tostring(geo.provider),
+        tostring(geo.from), geo.provisional and ", not laid out yet" or "")
 end
 
 -- `/dd layers`: what the frame and our holders are on, for a bug report

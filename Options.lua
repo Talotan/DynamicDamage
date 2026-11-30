@@ -439,15 +439,35 @@ local function shadeSection(col, y)
     return y - 22
 end
 
--- "Automatic" says which look it has picked; the rest force one, for frames it can't tell apart
-local FRAME_NAMES = { blizzard = "Blizzard", easyframes = "Easy Frames" }
+-- "Auto" says which look it has picked; the rest force one, for frames it can't tell apart
+local LOOK_NAMES = {
+    blizzard = "Blizzard",
+    easyframes = "Easy Frames",
+    ellesmere = "EllesmereUI",
+    ["ellesmere-blizzard"] = "EllesmereUI, Blizzard style",
+    ["ellesmere-classic"] = "EllesmereUI, Classic",
+    flareui = "FlareUI",
+    ["flareui-square"] = "FlareUI, Modern",
+    ["flareui-modern"] = "FlareUI, Modern, no portrait",
+    daylight = "DaylightUI",
+    enhanceqol = "EnhanceQoL",
+}
+local LOOK_ORDER = { "blizzard", "easyframes", "ellesmere", "ellesmere-blizzard", "ellesmere-classic", "flareui",
+    "flareui-square", "flareui-modern", "daylight", "enhanceqol" }
 local function frameChoices()
-    local found = FRAME_NAMES[ns.fx.geo.detected]
-    return {
-        { "auto", found and ("Auto (" .. found .. ")") or "Automatic" },
-        { "blizzard", "Blizzard Default" },
-        { "easyframes", "Easy Frames" },
-    }
+    local detected = ns.fx.geo.detected
+    local found = LOOK_NAMES[detected] or (detected == "custom" and "Picked frame") or nil
+    local list = { { "auto", found and ("Auto (" .. found .. ")") or "Auto" } }
+    for _, key in ipairs(LOOK_ORDER) do list[#list + 1] = { key, LOOK_NAMES[key] } end
+    return list
+end
+
+-- Hide combat glow only acts on Blizzard's own frame art (CombatGlow.lua): Blizzard's and EasyFrames' (which keeps it)
+local GLOW_FRAMES = { blizzard = true, easyframes = true }
+local function glowNote(desc)
+    if not desc or GLOW_FRAMES[desc.key] then return "" end
+    if desc.ownGlow then return desc.ownGlow .. " draws its own combat glow: turn it off in " .. desc.ownGlow .. "." end
+    return "Your frame has no combat glow to hide."
 end
 
 local function frameSection(col, y)
@@ -458,12 +478,21 @@ local function frameSection(col, y)
         if ns.UpdateShade then ns.UpdateShade() end
     end)
     y = y - 22
-    note(col, "Using another frame addon? Pick the closest silhouette.", LABEL_X, y - 2)
+    note(col, "Auto follows the frame on screen. Force a look only if the effects don't fit.", LABEL_X, y - 2)
     y = y - ROW + 2
-    checkRow(col, y, "Hide combat glow", "hideCombatGlow", "the frame's red pulse and threat glow", function()
-        if ns.UpdateCombatGlow then ns.UpdateCombatGlow() end
-    end)
-    return y - 22
+    local enable = checkRow(col, y, "Hide combat glow", "hideCombatGlow", "the frame's red pulse and threat glow",
+        function()
+            if ns.UpdateCombatGlow then ns.UpdateCombatGlow() end
+        end)
+    local why = note(col, "", LABEL_X, y - 22)
+    -- after the row's own refresh (it has the last word): off, with the reason, on a frame it can't act on
+    refreshers[#refreshers + 1] = function()
+        local desc = ns.fx and ns.fx.desc
+        local text = glowNote(desc)
+        enable(text == "")
+        why:SetText(text)
+    end
+    return y - 34
 end
 
 local function numbersSection(col, y)

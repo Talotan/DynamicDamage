@@ -98,7 +98,14 @@ function ns.Pick()
     end
     local name = hovered()
     if name and ns.SetFrame(name) then
-        refreshPicker("Attached. Run a test to check the fit.")
+        local desc = ns.fx and ns.fx.desc
+        if desc and desc.key ~= "custom" then
+            refreshPicker("Fitted as " .. tostring(desc.label) .. ".")
+        elseif desc then
+            refreshPicker("No known layout: using a plain fit.")
+        else
+            refreshPicker("Attached. Run a test to check the fit.")
+        end
         ns.say("attached to " .. name)
     else
         refreshPicker("No frame under the mouse: hover the unit frame first.")

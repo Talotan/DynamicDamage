@@ -30,7 +30,15 @@ local STYLES = { both = true, glow = true, effects = true }
 -- (0.7) and "tentacles" (0.6).
 local FROST_STYLES = { ice = true, shatter = true }
 -- which frame's art the effects fit: auto-detected, or picked (Options, Player frame type; or /dd framelook)
-local FRAME_LOOKS = { auto = true, blizzard = true, easyframes = true }
+-- (every look Frames.lua knows, but "custom": that one is an alias for a frame picked by hand)
+local FRAME_LOOKS, FRAME_LOOK_LIST = { auto = true }, {}
+for key in pairs(ns.frames.LOOKS) do
+    if key ~= "custom" then
+        FRAME_LOOKS[key] = true
+        FRAME_LOOK_LIST[#FRAME_LOOK_LIST + 1] = key
+    end
+end
+table.sort(FRAME_LOOK_LIST)
 local SHADOW_STYLES = { corruption = true, grip = true, tentacles = true }
 local db
 
@@ -68,8 +76,12 @@ end
 local function attach(force)
     local desc, changed = ns.frames.get(db and db.frame, db and db.frameLook, fx.root, force ~= false)
     if not desc then return false end
-    if changed or not fx.target then return fx.resolve(desc) end
-    return true
+    if not (changed or not fx.target) then return true end
+    local was = fx.desc and fx.desc.key
+    local ok = fx.resolve(desc)
+    -- another frame addon took over (a suite's frame shows after login): the options say what was found
+    if was ~= desc.key and ns.RefreshOptions then pcall(ns.RefreshOptions) end
+    return ok
 end
 
 local function safeResolve(force)
@@ -545,6 +557,8 @@ SlashCmdList.DYNAMICDAMAGE = function(msg)
         db.frameLook = arg
         safeResolve()
         say("frame look: " .. arg .. " (" .. fx.describeGeo() .. ")")
+    elseif cmd == "framelook" then
+        say("/dd framelook auto|" .. table.concat(FRAME_LOOK_LIST, "|"))
     elseif cmd == "layers" then -- where the frame and our effects sit (strata/level), for "drawn behind" reports
         safeResolve()
         say(fx.describeLayers())

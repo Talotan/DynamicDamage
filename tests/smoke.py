@@ -44,6 +44,7 @@ local function obj(o)
 end
 local frames = {}
 TEXTURES = {}
+FSTRINGS = {}
 PLAYS, STOPS = 0, 0
 local function newTex()
   local t = obj({ v = false, GetObjectType = function() return "Texture" end, GetWidth = function() return 60 end })
@@ -74,12 +75,16 @@ function CreateFrame(kind, name, parent, template)
   local function g(v) return function(self) if rawget(self, "tainted") then return "SECRET" end return v end end
   f.GetHeight = g(12) f.GetLeft = g(100) f.GetRight = g(300) f.GetWidth = g(140) f.GetTop = g(200) f.GetBottom = g(188)
   f.SetText = function(s, x) s.txt = x end
-  f.CreateFontString = function() return obj({ SetTextColor = function(s, r, g, b) s.col = { r, g, b } end,
+  f.CreateFontString = function() local fs = obj({ SetTextColor = function(s, r, g, b) s.col = { r, g, b } end,
     GetText = function(s) return s.txt end, SetText = function(s, x) s.txt = x end,
     CreateAnimationGroup = function()
       return obj({ Play = function() PLAYS = PLAYS + 1 end, Stop = function() STOPS = STOPS + 1 end,
         CreateAnimation = function() return obj({ SetOffset = function(s, x, y) s.y = y end }) end })
-    end }) end
+    end })
+    FSTRINGS[#FSTRINGS + 1] = fs
+    return fs end
+  -- a dropdown keeps its menu builder, so a test can open it
+  f.SetupMenu = function(s, fn) s.setup = fn end
   if template == "ButtonFrameTemplate" then f.CloseButton = CreateFrame("Button") f.CloseButton.isClose = true end
   f.SetScript = function(s, k, fn) s.scripts[k] = fn end
   f.GetScript = function(s, k) return s.scripts[k] end
@@ -193,6 +198,12 @@ function RUN(chunks)
     assert(ns.fx.geo.from == "box" and ns.fx.geo.B == 15, "bar readable again: " .. ns.fx.describeGeo())
   end
   SlashCmdList.DYNAMICDAMAGE("geo")
+  -- /dd geo names the provider and where the bar came from, after the numbers and before "not laid out yet"
+  assert(out[#out]:find(EASY and ", easyframes, bar from bar" or ", blizzard, bar from box", 1, true),
+    "geo line: " .. out[#out])
+  SlashCmdList.DYNAMICDAMAGE("framelook nonsense")
+  assert(out[#out]:find("/dd framelook auto|blizzard|", 1, true) and out[#out]:find("|flareui-modern|", 1, true)
+    and not out[#out]:find("custom", 1, true) and d.frameLook == "auto", "framelook help: " .. out[#out])
   local mm = _G.DynamicDamageMinimapButton
   assert(mm, "minimap button missing")
   mm.scripts.OnClick(mm, "LeftButton")
@@ -643,6 +654,12 @@ function RUN(chunks)
   unlaid() ev.scripts.OnEvent(ev, "PLAYER_LOGIN")
   laid() runTimers()
   assert(width == 200, "login kept the stand-in width " .. tostring(width))
+  -- the saved frame type: a known look stays, anything else (or the picked-frame alias) goes back to Auto
+  for _, case in ipairs({ { "flareui-modern", "flareui-modern" }, { "nonsense", "auto" }, { "custom", "auto" } }) do
+    d.frameLook = case[1] ev.scripts.OnEvent(ev, "PLAYER_LOGIN") runTimers()
+    assert(d.frameLook == case[2], "saved frame type " .. case[1] .. " became " .. tostring(d.frameLook))
+  end
+  d.frameLook = "auto" ns.resolve() runTimers()
   -- a hit playing: a layout event leaves its anchors alone
   ns.Test("fire") width = nil
   ev.scripts.OnEvent(ev, "UI_SCALE_CHANGED") runTimers()
@@ -690,7 +707,63 @@ function RUN(chunks)
   assert(found == (EASY and "easyframes" or "blizzard"), "detected " .. tostring(found))
   d.frameLook = EASY and "blizzard" or "easyframes" ns.resolve()
   assert(ns.fx.geo.profile == d.frameLook and ns.fx.geo.detected == found, "forced frame type")
+  d.frameLook = "ellesmere" ns.resolve()
+  assert(ns.fx.geo.profile == "ellesmere" and ns.fx.geo.detected == found, "forced EllesmereUI look")
   d.frameLook = "auto" ns.resolve()
+  -- the frame type dropdown: Auto naming what was found, then every look in order
+  local function menu(first)
+    for _, f in ipairs(frames) do
+      local setup = rawget(f, "setup")
+      local items = {}
+      local root = { CreateRadio = function(_, text) items[#items + 1] = text end }
+      if setup and pcall(setup, f, root) and items[1] and items[1]:find(first, 1, true) == 1 then return items end
+    end
+  end
+  local items = menu("Auto")
+  assert(items and #items == 11, "frame type entries: " .. tostring(items and #items))
+  assert(items[1] == (EASY and "Auto (Easy Frames)" or "Auto (Blizzard)"), "auto entry: " .. items[1])
+  local names = { "Blizzard", "Easy Frames", "EllesmereUI", "EllesmereUI, Blizzard style", "EllesmereUI, Classic",
+    "FlareUI", "FlareUI, Modern", "FlareUI, Modern, no portrait", "DaylightUI", "EnhanceQoL" }
+  for i, name in ipairs(names) do assert(items[i + 1] == name, "entry " .. (i + 1) .. ": " .. tostring(items[i + 1])) end
+  -- Hide combat glow: on for Blizzard's and EasyFrames' frames; for any other it greys out and says why
+  local glow = {}
+  for _, f in ipairs(frames) do
+    if f.kind == "CheckButton" then
+      local before, was = f.checked, d.hideCombatGlow
+      f.checked = not before f.scripts.OnClick(f)
+      if d.hideCombatGlow ~= was then glow[#glow + 1] = f end
+      f.checked = before f.scripts.OnClick(f)
+    end
+  end
+  assert(#glow == 2 and d.hideCombatGlow == true, "glow tickboxes (window and Settings copy): " .. #glow)
+  local function glowState()
+    local lines = {}
+    for _, fs in ipairs(FSTRINGS) do
+      local t = rawget(fs, "txt")
+      if type(t) == "string" and (t:find("draws its own combat glow", 1, true) or t:find("no combat glow", 1, true)) then
+        lines[#lines + 1] = t
+      end
+    end
+    return rawget(glow[1], "enabled"), rawget(glow[2], "enabled"), lines
+  end
+  ns.RefreshOptions()
+  local e1, e2, lines = glowState()
+  assert(e1 == true and e2 == true and #lines == 0, "glow row on " .. (EASY and "EasyFrames" or "Blizzard"))
+  local real = ns.fx.desc
+  ns.fx.desc = { key = "flareui", provider = { key = "flareui" }, ownGlow = "FlareUI" }
+  ns.RefreshOptions()
+  e1, e2, lines = glowState()
+  local own = "FlareUI draws its own combat glow: turn it off in FlareUI."
+  assert(e1 == false and e2 == false and #lines == 2 and lines[1] == own and lines[2] == own, "glow row off for FlareUI")
+  ns.fx.desc = { key = "ellesmere", provider = { key = "ellesmere" } }
+  ns.RefreshOptions()
+  e1, e2, lines = glowState()
+  assert(e1 == false and e2 == false and #lines == 2 and lines[1] == "Your frame has no combat glow to hide.",
+    "glow row off, no own glow")
+  ns.fx.desc = real
+  ns.RefreshOptions()
+  e1, e2, lines = glowState()
+  assert(e1 == true and e2 == true and #lines == 0, "glow row back on")
   -- /dd pick: the first only opens the panel; again over a frame attaches; Reset goes back
   for _, f in ipairs(frames) do if f.ev.PLAYER_REGEN_DISABLED then f.scripts.OnEvent(f, "PLAYER_REGEN_DISABLED") end end
   local other = CreateFrame("Frame", "MyUnitFrame")
@@ -700,8 +773,11 @@ function RUN(chunks)
   assert(pick and pick:IsShown() and d.frame == "PlayerFrame", "first pick should only open")
   SlashCmdList.DYNAMICDAMAGE("pick")
   assert(d.frame == "MyUnitFrame", "pick did not attach: " .. d.frame)
+  assert(pick.status.txt == "No known layout: using a plain fit.", "pick status: " .. tostring(pick.status.txt))
   FOCUS = nil SlashCmdList.DYNAMICDAMAGE("pick")
   assert(d.frame == "MyUnitFrame", "pick over nothing changed the frame")
+  FOCUS = PlayerFrame SlashCmdList.DYNAMICDAMAGE("pick") FOCUS = nil
+  assert(pick.status.txt == "Fitted as " .. (EASY and "EasyFrames" or "Blizzard") .. ".", "pick status: " .. tostring(pick.status.txt))
   ns.SetFrame("PlayerFrame") pick:Hide()
   -- Test all: each type once, then three in a row, with its progress; it ends by itself and Stop cancels
   local hits, real = {}, ns.TestHit
