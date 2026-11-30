@@ -133,15 +133,23 @@ local function textures(add, label, o, origin)
     end
 end
 
--- the highest frame level under a frame, per strata: what our effects would have to sit above
-local function levels(o, depth, out)
+-- the highest frame level under a frame, per strata: what our effects would have to sit above. Children in another
+-- strata than the frame's are listed too (up to 8): they may cover our effects
+local function levels(o, depth, out, odd, home)
     local ok, list = pcall(function() return { o:GetChildren() } end)
     if not ok then return out end
     for _, c in ipairs(list) do
         if isRegion(c) and not forbidden(c) then
             local strata, lvl = get(c, "GetFrameStrata"), number(get(c, "GetFrameLevel"))
-            if not secret(strata) and lvl then out[strata] = math.max(out[strata] or 0, lvl) end
-            if depth < 4 then levels(c, depth + 1, out) end
+            if not secret(strata) and lvl then
+                out[strata] = math.max(out[strata] or 0, lvl)
+                if strata ~= home and #odd < 8 then
+                    local w, h = number(get(c, "GetWidth")), number(get(c, "GetHeight"))
+                    odd[#odd + 1] = string.format("%s %s/%d shown=%s vis=%s %sx%s", show(get(c, "GetName")), strata,
+                        lvl, show(get(c, "IsShown")), show(get(c, "IsVisible")), show(w), show(h))
+                end
+            end
+            if depth < 4 then levels(c, depth + 1, out, odd, home) end
         end
     end
     return out
@@ -161,9 +169,11 @@ local function frame(add, name)
             if ART[path] then textures(add, "    " .. path, o, origin) end
         end
     end
-    local high = {}
-    for strata, lvl in pairs(levels(f, 1, {})) do high[#high + 1] = strata .. "=" .. lvl end
+    local high, odd = {}, {}
+    local byStrata = levels(f, 1, {}, odd, get(f, "GetFrameStrata"))
+    for strata, lvl in pairs(byStrata) do high[#high + 1] = strata .. "=" .. lvl end
     add("  highest child levels: " .. table.concat(high, " "))
+    for _, line in ipairs(odd) do add("  other strata: " .. line) end
 end
 
 -- what each suite says about its own look; read only
