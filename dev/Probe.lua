@@ -8,11 +8,11 @@ local secret = fx.secret
 
 local PLAYER = {
     "PlayerFrame", "EllesmereUIUnitFrames_Player", "FlareUI_UF_Player", "DaylightUIFrame_player",
-    "DaylightUIPortrait_player", "EQOLUFPlayerFrame",
+    "DaylightUIPortrait_player", "EQOLUFPlayerFrame", "EQOLUFPlayerHealth", "EQOLUFPlayerPower",
 }
 local TARGET = {
     "TargetFrame", "EllesmereUIUnitFrames_Target", "FlareUI_UF_Target", "DaylightUIFrame_target",
-    "DaylightUIPortrait_target",
+    "DaylightUIPortrait_target", "EQOLUFTargetFrame", "EQOLUFTargetHealth", "EQOLUFTargetPower",
 }
 -- the keys the frames we know keep their pieces under; only those that exist are listed
 local PARTS = {
