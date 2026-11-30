@@ -450,6 +450,9 @@ local function newFrame(kind, name, parent, strict)
     return o
 end
 
+PV.newFrame = newFrame
+PV.newTexture = function(...) return newTexture(...) end
+
 function CreateFrame(kind, name, parent, template)
     if type(parent) == "string" then parent = G[parent] end
     local f = newFrame(kind, name, parent)
@@ -569,6 +572,13 @@ function PV.scene(opts)
     Minimap._r.shown = false
     GameTooltip = newFrame("GameTooltip", "GameTooltip", UIParent)
     GameTooltip._r.shown = false
+
+    -- a high-resolution scene (dev/scene/hires, dev/preview_scenes.lua): UIParent's scale is the capture's pixels per
+    -- UIParent unit, the frames are built from the in-game probe's numbers
+    if opts.hires then
+        UIParent._r.scale = opts.hires.px
+        return PV.BUILD[opts.build](PV.kit(opts), opts)
+    end
 
     -- opts.frame: "easyframes" (wood.png: EasyFrames' bars, from a clip) or "blizzard" (blizzard.png: the default
     -- Forever frame, a 1.60.1 screenshot). Same portrait box in both.

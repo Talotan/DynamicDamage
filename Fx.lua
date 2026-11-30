@@ -70,6 +70,13 @@ local function badgeMask(holder)
     return m
 end
 local badgePf, badgeArt = badgeMask(pf), badgeMask(art)
+-- every texture masked off the badge, with its mask: a look without a badge takes the masks off (a hole sized for
+-- no badge would mask out everything)
+local badged, badgeOn = {}, true
+local function maskBadge(t, m)
+    if badgeOn then t:AddMaskTexture(m) end
+    badged[#badged + 1] = { t, m }
+end
 -- Everything behind the frame (back, backClip) is masked off the bars. The frame art hides it on Blizzard's frame,
 -- but EasyFrames' empty bar is a see-through background: the halo showed through right of the fill, so its edge
 -- followed your health. dd-barhole.tga is white with a hole in the middle fifth each way (HOLE in
@@ -104,6 +111,14 @@ local function setSilhouette(suffix)
 end
 
 function fx.placeBadge()
+    local want = geo.br > 0
+    if want ~= badgeOn then
+        badgeOn = want
+        for _, e in ipairs(badged) do
+            if want then e[1]:AddMaskTexture(e[2]) else e[1]:RemoveMaskTexture(e[2]) end
+        end
+    end
+    if not want then return end
     local P = geo.P
     local q = BADGE_Q * geo.br * P
     for _, m in ipairs({ badgePf, badgeArt }) do
@@ -262,7 +277,7 @@ local function tex(parent, file, blend, masked, layer, sub)
     t:SetBlendMode(blend or "ADD")
     if masked then t:AddMaskTexture(masked == "inner" and maskIn or mask) end
     if parent == back then t:AddMaskTexture(holeBack) elseif parent == backClip then t:AddMaskTexture(holeClip) end
-    if parent == pf then t:AddMaskTexture(badgePf) elseif parent == art then t:AddMaskTexture(badgeArt) end
+    if parent == pf then maskBadge(t, badgePf) elseif parent == art then maskBadge(t, badgeArt) end
     t:Hide()
     if fx.collect then fx.collect[#fx.collect + 1] = t end
     return t
@@ -472,7 +487,7 @@ function fx.buildEmitters(s, emit)
         if e.layer == "back" then parent, layer = back, "ARTWORK" end
         for _ = 1, e.n do
             local t = parent:CreateTexture(nil, layer)
-            if parent == back then t:AddMaskTexture(holeBack) else t:AddMaskTexture(badgeArt) end
+            if parent == back then t:AddMaskTexture(holeBack) else maskBadge(t, badgeArt) end
             t:SetTexture(M .. e.file)
             t:SetBlendMode(e.blend or "ADD")
             t:Hide()

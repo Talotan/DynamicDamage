@@ -29,12 +29,14 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON_DIR_DEFAULT = os.path.dirname(HERE)
 SCENE_DIR = os.path.join(HERE, "scene")
 STUB = os.path.join(HERE, "preview_stub.lua")
+SCENE_LUA = os.path.join(HERE, "preview_scenes.lua")
+HIRES_DIR = os.path.join(SCENE_DIR, "hires")
 
 SCHOOLS = ["physical", "holy", "fire", "nature", "frost", "shadow", "arcane"]
 STRATA = {n: i for i, n in enumerate(
     "BACKGROUND LOW MEDIUM HIGH DIALOG FULLSCREEN FULLSCREEN_DIALOG TOOLTIP".split())}
 LAYERS = {n: i for i, n in enumerate("BACKGROUND BORDER ARTWORK OVERLAY HIGHLIGHT".split())}
-CROP = (110, 60, 450, 250)  # x0, y0, x1, y1 of the cell region, image coordinates
+CROP = [110, 60, 450, 250]  # x0, y0, x1, y1 of the cell region, image coordinates (a hires scene sets its own)
 FPS_STEP = 60
 
 
@@ -106,6 +108,29 @@ SCENES = {
     "easyframes": {"still": "wood.png", "mask": "art_mask.png", "bar": (245, 141, 400, 169)},
     "blizzard": {"still": "blizzard.png", "mask": "art_mask_blizzard.png", "bar": (252, 157, 403, 176)},
 }
+# High-resolution scenes (dev/make_scenes.py from in-game cutouts): name -> the builder in preview_scenes.lua.
+# Their art is the image's alpha; "wood" is a synthetic one; the canvas, crop and frame parts are in <name>.json.
+HIRES = {
+    "blizzard-hd": "blizzard", "easyframes-hd": "easyframes",
+    "ellesmere": "ellesmere", "ellesmere-blizzard": "ellesmere", "ellesmere-classic": "ellesmere",
+    "flareui": "flareui", "flareui-modern": "flareui", "daylight": "daylight", "enhanceqol": "enhanceqol",
+}
+for _name in HIRES:
+    SCENES[_name] = {"hires": _name}
+
+
+def hires_meta(frame):
+    with open(os.path.join(HIRES_DIR, f"{frame}.json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def part_px(meta, name):
+    """A frame part's rect on the canvas, image pixels (x0, y0, x1, y1)."""
+    x, y, w, h = meta["parts"][name]
+    ox, oy, px = meta["origin"][0], meta["origin"][1], meta["px"]
+    return (round(ox + x * px), round(oy + y * px), round(ox + (x + w) * px), round(oy + (y + h) * px))
+
+
 EMPTY_BAR_ALPHA, EMPTY_BAR_RGB = 0.7, (0.03, 0.03, 0.03)
 
 
@@ -113,7 +138,11 @@ def empty_bar(wood, mask, health, frame="easyframes"):
     """Scene variant for health < 1: right of the fill the bar is a dark, partly see-through background."""
     if health >= 1:
         return wood, mask
-    x0, y0, x1, y1 = SCENES[frame]["bar"]
+    if "hires" in SCENES[frame]:
+        meta = hires_meta(frame)
+        x0, y0, x1, y1 = part_px(meta, "box" if "box" in meta["parts"] else "health")
+    else:
+        x0, y0, x1, y1 = SCENES[frame]["bar"]
     xe = round(x0 + (x1 - x0) * max(0.0, health))
     wood, mask = wood.copy(), mask.copy()
     wood[y0:y1, xe:x1] = EMPTY_BAR_RGB
@@ -123,6 +152,9 @@ def empty_bar(wood, mask, health, frame="easyframes"):
 
 def load_scene(frame="easyframes"):
     sc = SCENES[frame]
+    if "hires" in sc:
+        rgba = np.asarray(Image.open(os.path.join(HIRES_DIR, f"{frame}.png")).convert("RGBA"), dtype=np.float32) / 255
+        return np.ascontiguousarray(rgba[..., :3]), np.ascontiguousarray(rgba[..., 3])
     wood_path = os.path.join(SCENE_DIR, sc["still"])
     wood = np.asarray(Image.open(wood_path).convert("RGB"), dtype=np.float32) / 255
     mask = build_art_mask_blizzard(wood) if frame == "blizzard" else build_art_mask(wood)
@@ -152,13 +184,15 @@ def _blur(a, sigma):
 
 def synth_bg(name, shape):
     h, w = shape
-    rng = np.random.RandomState({"sand": 11, "snow": 22, "dark": 33}[name])
+    rng = np.random.RandomState({"sand": 11, "snow": 22, "dark": 33, "wood": 44}[name])
 
     def noise(sigma):
         n = _blur(rng.standard_normal((h, w)).astype(np.float32), sigma)
         return n / (n.std() + 1e-6)
 
-    if name == "sand":
+    if name == "wood":  # a dark, warm, grainy stand-in for the old scene's wood (hires scenes)
+        base, fine, coarse, streak = (74, 52, 34), 3, 6, 8
+    elif name == "sand":
         base, fine, coarse, streak = (215, 190, 140), 5, 7, 10
     elif name == "snow":
         base, fine, coarse, streak = (225, 232, 240), 2.5, 4, 3
@@ -175,12 +209,12 @@ def synth_bg(name, shape):
     return np.clip(rgb / 255, 0, 1).astype(np.float32)
 
 
-def make_backgrounds(names, wood, mask):
+def make_backgrounds(names, wood, mask, hires=False):
     out = {}
     for n in names:
-        if n == "wood":
+        if n == "wood" and not hires:
             out[n] = wood
-        elif n in ("sand", "snow", "dark"):
+        elif n in ("wood", "sand", "snow", "dark"):
             b = synth_bg(n, wood.shape[:2])
             out[n] = b * (1 - mask[..., None]) + wood * mask[..., None]
         else:
@@ -439,6 +473,8 @@ def to_lua(lua, v):
         for k, x in v.items():
             t[k] = to_lua(lua, x)
         return t
+    if isinstance(v, (list, tuple)):
+        return lua.table(*[to_lua(lua, x) for x in v])
     return v
 
 
@@ -506,8 +542,14 @@ def run_school(args, school, wanted, on_capture):
     loader = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
     with open(STUB, encoding="utf-8") as fh:
         loader(fh.read(), "@preview_stub.lua")()
+    with open(SCENE_LUA, encoding="utf-8") as fh:
+        loader(fh.read(), "@preview_scenes.lua")()
     PV = lua.globals().PV
-    PV.scene(to_lua(lua, {"W": 560, "H": 280, "health": args.health, "frame": args.frame, "scale": args.frame_scale}))
+    opts = {"W": 560, "H": 280, "health": args.health, "frame": args.frame, "scale": args.frame_scale}
+    if "hires" in SCENES[args.frame]:
+        meta = hires_meta(args.frame)
+        opts.update({"W": meta["W"], "H": meta["H"], "hires": meta, "build": HIRES[args.frame]})
+    PV.scene(to_lua(lua, opts))
 
     name, files, saved = parse_toc(args.addon)
     ns = lua.table()
@@ -548,7 +590,7 @@ def run_school(args, school, wanted, on_capture):
 # --------------------------------------------------------------------------------------------------
 
 def crop_scale(img_f, scale):
-    im = Image.fromarray((np.clip(img_f, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").crop(CROP)
+    im = Image.fromarray((np.clip(img_f, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").crop(tuple(CROP))
     return im.resize((im.width * scale, im.height * scale), Image.NEAREST)
 
 
@@ -624,8 +666,10 @@ def main():
     bgs = [b.strip() for b in args.bg.split(",") if b.strip()]
 
     wood, mask = load_scene(args.frame)
+    if "hires" in SCENES[args.frame]:
+        CROP[:] = hires_meta(args.frame)["crop"]
     wood, mask = empty_bar(wood, mask, args.health, args.frame)
-    backgrounds = make_backgrounds(bgs, wood, mask)
+    backgrounds = make_backgrounds(bgs, wood, mask, "hires" in SCENES[args.frame])
     tex = TexCache(args.addon)
     H, W = wood.shape[:2]
 
