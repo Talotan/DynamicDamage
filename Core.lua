@@ -112,6 +112,7 @@ local function step(dt)
     local now = GetTime()
     local geo = fx.geo
     local P, B, W = geo.P, geo.B, geo.W
+    local Bd = geo.Bd or B -- decorative bar-height sizes: capped on tall bars
     local target = fx.target
     local visible = target and target:IsVisible() and P > 4 and B > 1 and W > 4
     if visible then fx.layer() end -- the frame may have been raised over us (it's toplevel): stay in front
@@ -147,8 +148,8 @@ local function step(dt)
                 or (hitAge < T.FLASH_END and s.amp * exp(-hitAge / T.FLASH_TAU) or 0)
             local c = s.color
             s.tick:ClearAllPoints()
-            s.tick:SetPoint("CENTER", fx.fill, "RIGHT", 0, 0)
-            s.tick:SetSize(3 * B, B)
+            s.tick:SetPoint("CENTER", fx.fill, fx.fillEdge or "RIGHT", 0, 0)
+            s.tick:SetSize(3 * Bd, B)
             -- the bar flash: one pulse as the damage arrives (health drops then, even while a projectile still flies)
             local tick = (db.barFlash and age < T.FLASH_END) and s.amp * exp(-age / T.FLASH_TAU) or 0
             show(s.tick, 0.7 * tick, c[1], c[2], c[3])
@@ -165,7 +166,7 @@ local function step(dt)
                 fx.hideHalo(s)
             end
             if effects then
-                if s.Draw then s:Draw(I, F, age, clock, P, B, W, sdt) end
+                if s.Draw then s:Draw(I, F, age, clock, P, Bd, W, sdt) end
                 fx.drawParticles(s, I, sdt, s.styleKey and db[s.styleKey])
             else
                 for _, t in ipairs(s.own) do t:Hide() end
@@ -181,6 +182,7 @@ local function step(dt)
     local resting = (visible and db.shade and db.shadeAlways) and true or false -- Always on: the shade stays
     local shadeTo = resting and 1 or (visible and db.shade and present) or 0
     fx.drawShade(shadeTo, dt, present > 0 and tinted and tinted.dark or nil)
+    fx.drawBarShade(visible and present or 0)
     if not any and fx.shadeSettled(resting) then
         root:SetScript("OnUpdate", nil)
         if not resting then
@@ -240,10 +242,23 @@ end
 
 -- Measure the frame again and redraw a resting shade. A hit that is playing keeps its anchors: the next one from idle
 -- measures for itself.
+-- No frame showing (DaylightUI builds its frames only once combat ends after a /reload in combat): watch for the end
+-- of combat while that lasts, and only then.
+local regenWatch = CreateFrame("Frame")
+local function frameShowing() return fx.target ~= nil and fx.target:IsVisible() and true or false end
+local function watchRegen()
+    if frameShowing() then
+        regenWatch:UnregisterEvent("PLAYER_REGEN_ENABLED")
+    else
+        pcall(regenWatch.RegisterEvent, regenWatch, "PLAYER_REGEN_ENABLED")
+    end
+end
+
 local function refit()
     if not db or root:GetScript("OnUpdate") then return end
     safeResolve()
     restNow()
+    watchRegen()
 end
 
 -- refit on the next frame: whatever is laying the frame out (login, Edit Mode, a UI scale change) has finished by then
@@ -256,6 +271,17 @@ local function refitSoon()
         local ok, err = pcall(refit)
         if not ok and not ns.restWarned then ns.restWarned = true; say("shade error: " .. tostring(err)) end
     end)
+end
+regenWatch:SetScript("OnEvent", function() refitSoon() end)
+
+-- Entering the world: EllesmereUI's and FlareUI's frames first show about now. Look again 1 and 3 s later, but only
+-- while what we found is a stand-in or isn't showing.
+local function refitIfUnsure()
+    if fx.geo.provisional or not frameShowing() then refitSoon() end
+end
+local function settleAfterLoading()
+    C_Timer.After(1, refitIfUnsure)
+    C_Timer.After(3, refitIfUnsure)
 end
 
 -- the Intensity slider: show the shade at its new strength for a moment, whether or not it stays on
@@ -477,6 +503,7 @@ ev:SetScript("OnEvent", function(_, event, ...)
     end
     if event ~= "UNIT_COMBAT" then
         refitSoon()
+        if event == "PLAYER_ENTERING_WORLD" then settleAfterLoading() end
         return
     end
     local ok, err = pcall(onCombat, ...)

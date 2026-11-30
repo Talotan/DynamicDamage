@@ -637,7 +637,10 @@ end
 
 function PV.setSaved(var, tbl) G[var] = tbl end
 
+-- PV.onFire[event] = function: run before the event is dispatched (a scene's frames showing up at PEW, --late)
+PV.onFire = {}
 function PV.fire(event, ...)
+    if PV.onFire[event] then guard("onFire " .. event, PV.onFire[event], ...) end
     for _, f in ipairs(PV.frames) do
         if f._r.ev[event] then
             local h = f._r.scripts.OnEvent

@@ -3,11 +3,14 @@
 -- where its parts are, as one neutral descriptor. Fx.lua lays the effects over the descriptor and knows no suite.
 -- This file only reads other frames: never a hook, script, field or SetPoint on any of them.
 --
--- provider = { key, label, layer, find() -> its player frame or nil, parts(frame) -> parts }
+-- provider = { key, label, layer, pale, ownGlow, find() -> its player frame or nil, parts(frame) -> parts }
+--   layer    "above" (our effects go over the frame) or "same" (a suite whose own art we sit level with)
+--   pale     the frame's fill is pale, so an additive glow washes out on it: true/false, or a function of the look
+--   ownGlow  the suite's own glow/animation to tell the player about, or nil
 --   parts = { look, portrait, health (StatusBar), box (the visible part of the bar, if it isn't the bar), power,
 --             badge (level badge art), nominal = { health = share } }
--- desc (from frames.get) = { key, label, look, layer, frame, portrait, health = { bar, anchor, from }, power, badge,
---   geo (logic/Layout.lua), sig }
+-- desc (from frames.get) = { key, label, look, layer, pale, ownGlow, shape, frame, portrait,
+--   health = { bar, anchor, from }, power, badge, geo (logic/Layout.lua), sig }
 local _, ns = ...
 local frames = {}
 ns.frames = frames
@@ -70,19 +73,34 @@ local rect = frames.rect
 --   below  the frame's border under the mana bar   vineIn  nature's vines tuck this far behind a border
 --   badge  the level badge (x, y from the portrait's centre, y up; radius) when it can't be measured; nil = none
 --   sil    suffix of the silhouette textures (dd-halo, dd-rim, dd-shade)
+--   shape  the portrait's outline: "blizzplayer" (Blizzard's ring), "circle" or "square" (no round portrait)
 -- EasyFrames (2560x1440 clip): the ring's inner edge at 0.83, a small badge low left. Blizzard's Forever frame
 -- (1.60.1, P = 74 px; /dd geo agrees to 0.01P): a thinner ring past the portrait (window 0.87), a bigger badge lower
 -- down, a framed name box on top of the bars (its top 0.11P down), a bronze border 0.06P under the mana bar.
+-- The suites (probe and cutouts, 30 Nov): EllesmereUI's default style has a square portrait the frame's height and no
+-- badge; its Blizzard style copies the Forever frame (its level is in the name box); its Classic style is round with
+-- a small badge. FlareUI's ring has a badge, its modern style no portrait. DaylightUI has a round icon in a ring, no
+-- badge. EnhanceQoL has no portrait art we can use.
 local LOOKS = {
-    easyframes = { inner = 0.8, badge = { -0.34, -0.35, 0.18 }, sil = "" },
-    blizzard = { inner = 0.87, top = 0.11, below = 0.06, vineIn = 0.04, badge = { -0.35, -0.43, 0.25 }, sil = "-b" },
+    easyframes = { inner = 0.8, shape = "circle", badge = { -0.34, -0.35, 0.18 }, sil = "" },
+    blizzard = { inner = 0.87, shape = "blizzplayer", top = 0.11, below = 0.06, vineIn = 0.04,
+        badge = { -0.35, -0.43, 0.25 }, sil = "-b" },
+    -- "-bar": the band alone (a square portrait flush with the bars, or none)
+    ellesmere = { inner = 1, shape = "square", sil = "-bar" },
+    ["ellesmere-blizzard"] = { inner = 0.87, shape = "blizzplayer", sil = "-b" },
+    ["ellesmere-classic"] = { inner = 0.8, shape = "circle", badge = { -0.33, -0.35, 0.19 }, sil = "" },
+    flareui = { inner = 0.9, shape = "circle", badge = { -0.36, -0.38, 0.24 }, sil = "" },
+    ["flareui-modern"] = { inner = 1, shape = "square", sil = "-bar" },
+    ["flareui-square"] = { inner = 1, shape = "square", sil = "" }, -- its modern style with the portrait on
+    daylight = { inner = 0.87, shape = "circle", sil = "" },
+    enhanceqol = { inner = 1, shape = "square", sil = "-bar" },
 }
 LOOKS.custom = LOOKS.easyframes -- a frame we have no provider for: the old look
 frames.LOOKS = LOOKS
 
 -- Providers --------------------------------------------------------------------------------------------------
 
-local blizzard = { key = "blizzard", label = "Blizzard", layer = "above" }
+local blizzard = { key = "blizzard", label = "Blizzard", layer = "above", pale = false }
 function blizzard.find() return region(PlayerFrame) end
 function blizzard.parts(f)
     local health = (PlayerFrame_GetHealthBar and PlayerFrame_GetHealthBar()) or PlayerFrameHealthBar
@@ -99,13 +117,89 @@ function blizzard.parts(f)
     }
 end
 
+-- UI suites: each replaces PlayerFrame with its own frame, found by the global name it gives it (it may not exist, or
+-- be shown, until after PLAYER_ENTERING_WORLD). Their style is asked through their own API under pcall: a missing or
+-- changed one means "unknown", and unknown means the suite's default look.
+
+-- a part that is shown, else nil: a suite that turns its portrait off hides it, and a hidden one measures as nothing
+local function shownPart(o)
+    o = region(o)
+    if o and shown(o) then return o end
+end
+
+-- EllesmereUI: its UF_Style() is "eui" (a square portrait), "blizzard" or "classic" (copies of those looks)
+local ELLESMERE_LOOK = { eui = "ellesmere", blizzard = "ellesmere-blizzard", classic = "ellesmere-classic" }
+local function ellesmereStyle()
+    local ok, style = pcall(function() return _G.EllesmereUI._ModuleNS.EllesmereUIUnitFrames.UF_Style() end)
+    return ELLESMERE_LOOK[ok and style or ""] or "ellesmere"
+end
+local ellesmere = { key = "ellesmere", label = "EllesmereUI", layer = "same", pale = true }
+function ellesmere.find() return region(_G.EllesmereUIUnitFrames_Player) end
+function ellesmere.parts(f)
+    return {
+        look = ellesmereStyle(),
+        -- with the portrait off only its backdrop is hidden, the texture stays "shown"
+        portrait = shownPart(at(f, "Portrait.backdrop")),
+        health = region(f.Health),
+        power = region(f.Power),
+        -- the default probe: a 232.8x52 frame, its health at 51.2,0, 181.4x45.6
+        nominal = { health = { 51.2 / 232.8, 0, 181.4 / 232.8, 45.6 / 52 } },
+    }
+end
+
+-- FlareUI: its UFRing.Style() is "flareui" (a ring portrait), "addon" (the modern style: a square portrait or none)
+-- or "forever"
+local flareui = { key = "flareui", label = "FlareUI", layer = "same", ownGlow = "FlareUI" }
+function flareui.find() return region(_G.FlareUI_UF_Player) end
+function flareui.parts(f)
+    local ok, style = pcall(function() return _G.FlareUI.UFRing.Style() end)
+    local portrait = shownPart(f.Portrait)
+    local look = portrait and "flareui" or "flareui-modern"
+    if portrait and ok and style == "addon" then look = "flareui-square" end
+    return {
+        look = look,
+        portrait = portrait,
+        health = region(f.Health),
+        power = region(f.Power),
+        nominal = { health = { 4 / 200, 4 / 60, 192 / 200, 37 / 60 } },
+    }
+end
+-- the ring look's fill is grey (pale), the modern one's is not
+function flareui.pale(look) return look == "flareui" end
+
+-- DaylightUI: f.portrait is the outer ring's box (too big), its icon is the class icon or face
+local daylight = { key = "daylight", label = "DaylightUI", layer = "same", pale = true, ownGlow = "DaylightUI" }
+function daylight.find() return region(_G.DaylightUIFrame_player) end
+function daylight.parts(f)
+    return {
+        look = "daylight",
+        portrait = shownPart(at(f, "portrait.icon")),
+        health = region(f.health),
+        power = region(f.power),
+        nominal = { health = { 21.2 / 187.2, 6.4 / 43.2, 159.6 / 187.2, 17.6 / 43.2 } },
+    }
+end
+
+-- EnhanceQoL: the bars are named globals, not fields; its portrait is off unless the player turns it on
+local enhanceqol = { key = "enhanceqol", label = "EnhanceQoL", layer = "same", pale = false }
+function enhanceqol.find() return region(_G.EQOLUFPlayerFrame) end
+function enhanceqol.parts(f)
+    return {
+        look = "enhanceqol",
+        portrait = shownPart(f.portraitHolder) or shownPart(f.portrait),
+        health = region(_G.EQOLUFPlayerHealth),
+        power = region(_G.EQOLUFPlayerPower),
+        nominal = { health = { 1.2 / 221.6, 0.8 / 41.6, 220 / 221.6, 24 / 41.6 } },
+    }
+end
+
 -- EasyFrames draws its own (taller, higher) bars on PlayerFrame and hides Blizzard's under them
 local function efPart(key)
     local ef = PlayerFrame and PlayerFrame.EasyFrames
     local bar = type(ef) == "table" and region(ef[key])
     if bar and shown(bar) then return bar end
 end
-local easyframes = { key = "easyframes", label = "EasyFrames", layer = "above" }
+local easyframes = { key = "easyframes", label = "EasyFrames", layer = "above", pale = false }
 function easyframes.find()
     if efPart("healthbar") then return region(PlayerFrame) end
 end
@@ -120,7 +214,7 @@ function easyframes.parts(f)
 end
 
 -- Any other frame (picked with /dd frame or /dd pick): the usual field names, the old look
-local generic = { key = "custom", label = "Picked frame", layer = "above" }
+local generic = { key = "custom", label = "Picked frame", layer = "above", pale = false }
 local function first(f, keys)
     for _, k in ipairs(keys) do
         local v = region(f[k])
@@ -137,9 +231,10 @@ function generic.parts(f)
 end
 
 -- first that claims wins; suites go first, so a parked PlayerFrame (EasyFrames' field still on it) never wins
-local ORDER = { easyframes, blizzard }
+local ORDER = { ellesmere, flareui, daylight, enhanceqol, easyframes, blizzard }
 frames.ORDER, frames.generic = ORDER, generic
-frames.byKey = { blizzard = blizzard, easyframes = easyframes, custom = generic }
+frames.byKey = { blizzard = blizzard, easyframes = easyframes, custom = generic, ellesmere = ellesmere,
+    flareui = flareui, daylight = daylight, enhanceqol = enhanceqol }
 
 -- Detection --------------------------------------------------------------------------------------------------
 
@@ -183,10 +278,13 @@ local function describe(p, f, forceLook, ref)
     if LOOKS[forceLook] then look = forceLook end
     d.look = look
     local L = LOOKS[look] or LOOKS.custom
-    d.sil = L.sil
+    d.sil, d.shape = L.sil, L.shape
+    d.pale, d.ownGlow = p.pale, p.ownGlow
+    if type(p.pale) == "function" then d.pale = p.pale(look) == true end
     local fr = rect(f, ref)
     local portrait = region(parts.portrait)
     d.portrait = portrait
+    if not portrait then d.sil, d.shape = "-bar", "square" end -- no portrait (turned off): the band alone
     local bar = region(parts.health)
     local fill = bar and call(bar, "GetStatusBarTexture")
     local health
@@ -228,7 +326,7 @@ local function describe(p, f, forceLook, ref)
         badge = (look == "blizzard" and shown(parts.badge)) and rect(parts.badge, ref) or nil,
     })
     if health and health.from == "nominal" then geo.provisional = true end
-    geo.profile, geo.detected, geo.provider = look, d.detected, p.key
+    geo.profile, geo.detected, geo.provider, geo.shape = look, d.detected, p.key, d.shape
     geo.from = health and health.from or "none"
     d.geo = geo
     return d

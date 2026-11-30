@@ -1,16 +1,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 import sys, os
+
 # usage: smoke.py <addon dir> [--easyframes] [--no-template | --bare]
 #   --easyframes: an EasyFrames health bar is present
 #   --no-template: the client has no SettingsCheckboxTemplate; --bare: no client atlases either
 # pytest runs the combinations through test_smoke.py.
-EASY = '--easyframes' in sys.argv
-CLIENT = 'bare' if '--bare' in sys.argv else 'notemplate' if '--no-template' in sys.argv else 'native'
+EASY = "--easyframes" in sys.argv
+CLIENT = "bare" if "--bare" in sys.argv else "notemplate" if "--no-template" in sys.argv else "native"
 from lupa.lua51 import LuaRuntime
+
 lua = LuaRuntime(unpack_returned_tuples=True)
 lua.globals().EASY = EASY  # the Lua below reads these
 lua.globals().CLIENT = CLIENT
-lua.execute(r'''
+lua.execute(r"""
 local now = 0
 function GetTime() return now end
 function issecretvalue(v) return v == "SECRET" end
@@ -182,6 +184,13 @@ function RUN(chunks)
     assert(geo.profile == "easyframes" and geo.inner == 0.8 and d.frameLook == "easyframes", "framelook override")
     SlashCmdList.DYNAMICDAMAGE("framelook auto")
     assert(geo.profile == "blizzard" and d.frameLook == "auto", "framelook auto")
+    -- the bar and its container read as secret (anchored to a secret): the last good share stands, not the probe's
+    hbc.IsAnchoringSecret = function() return true end hb.IsAnchoringSecret = function() return true end
+    ns.resolve()
+    assert(ns.fx.geo.from == "cached" and ns.fx.geo.B == 15, "secret bar: " .. ns.fx.describeGeo())
+    hbc.IsAnchoringSecret, hb.IsAnchoringSecret = nil, nil
+    ns.resolve()
+    assert(ns.fx.geo.from == "box" and ns.fx.geo.B == 15, "bar readable again: " .. ns.fx.describeGeo())
   end
   SlashCmdList.DYNAMICDAMAGE("geo")
   local mm = _G.DynamicDamageMinimapButton
@@ -771,10 +780,14 @@ function RUN(chunks)
   print(string.format("0.13 checks ok; test all takes %.1fs", secs))
   return nChecks, nButtons, sliders, DynamicDamageDB.minimapAngle, table.concat(out, "\n")
 end
-''')
+""")
 d = sys.argv[1]
 load = lua.eval("function(src, name) return assert(loadstring(src, name)) end")
-toc = [l.strip() for l in open(os.path.join(d, "DynamicDamage.toc")) if l.strip() and not l.startswith("#") and l.strip().endswith(".lua")]
+toc = [
+    l.strip()
+    for l in open(os.path.join(d, "DynamicDamage.toc"))
+    if l.strip() and not l.startswith("#") and l.strip().endswith(".lua")
+]
 chunks = lua.table(*[load(open(os.path.join(d, f), encoding="utf-8").read(), f) for f in toc])
 c, b, s, ang, out = lua.globals().RUN(chunks)
 print(f"files={toc} checkboxes={c} buttons={b} sliders={s} peak_textures_shown={ang}")

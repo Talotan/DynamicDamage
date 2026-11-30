@@ -164,3 +164,20 @@ def test_rect_refuses_and_says_why(region, why):
     lua, ns = frames_runtime()
     r, reason = ns.frames.rect(lua.eval(region))
     assert r is None and reason == why
+
+
+def test_bar_under_the_portrait_is_clipped():
+    # FlareUI: the 72 portrait hangs left of the 200x60 frame and the health bar starts under it
+    parts = {
+        "frame": box(0, 0, 200, 60),
+        "portrait": box(-58.5, -6, 72, 72),
+        "health": box(4, 4, 192, 37),
+        "hasPortrait": True,
+        "hasBar": True,
+    }
+    g = geo(parts, {"inner": 0.9})
+    assert g["clipL"] == pytest.approx(13.5 - 4) and g["W"] == pytest.approx(192 - 9.5)
+
+
+def test_bar_clear_of_the_portrait_is_not_clipped():
+    assert geo(blizzard_parts(), BLIZZARD)["clipL"] == 0

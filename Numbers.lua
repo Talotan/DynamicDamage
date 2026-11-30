@@ -69,7 +69,7 @@ end
 local holder = CreateFrame("Frame", nil, UIParent)
 holder:Hide()
 holder:EnableMouse(false)
-holder:SetAllPoints(fx.pf)
+holder:SetAllPoints(fx.numBox) -- the portrait, or the bar's left end without one
 local text = holder:CreateFontString(nil, "OVERLAY")
 text:SetPoint("CENTER", holder, "CENTER", 0, 0)
 text:SetFont(FONTS[1][2], ns.NUM.SIZE_DEF, "OUTLINE")
@@ -184,6 +184,7 @@ function ns.ShowNumber(action, flag, amount, smask, delay)
     local str, mult, c = describe(action, flag, amount, smask)
     if str == nil then return end
     if ns.resolve then ns.resolve(false) end -- only measures if the frame changed
+    if ns.frameSeen and not ns.frameSeen() then return end -- the frame is hidden or faded: no number either
     setFont(mult)
     text:SetText(str)
     text:SetTextColor(c[1], c[2], c[3])

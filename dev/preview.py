@@ -10,6 +10,7 @@ can be judged without the game.
 
 Run with -I (isolated mode): this file does not import its siblings, it reads preview_stub.lua by path.
 """
+
 import argparse
 import glob
 import json
@@ -33,8 +34,7 @@ SCENE_LUA = os.path.join(HERE, "preview_scenes.lua")
 HIRES_DIR = os.path.join(SCENE_DIR, "hires")
 
 SCHOOLS = ["physical", "holy", "fire", "nature", "frost", "shadow", "arcane"]
-STRATA = {n: i for i, n in enumerate(
-    "BACKGROUND LOW MEDIUM HIGH DIALOG FULLSCREEN FULLSCREEN_DIALOG TOOLTIP".split())}
+STRATA = {n: i for i, n in enumerate("BACKGROUND LOW MEDIUM HIGH DIALOG FULLSCREEN FULLSCREEN_DIALOG TOOLTIP".split())}
 LAYERS = {n: i for i, n in enumerate("BACKGROUND BORDER ARTWORK OVERLAY HIGHLIGHT".split())}
 CROP = [110, 60, 450, 250]  # x0, y0, x1, y1 of the cell region, image coordinates (a hires scene sets its own)
 FPS_STEP = 60
@@ -43,6 +43,7 @@ FPS_STEP = 60
 # --------------------------------------------------------------------------------------------------
 # Scene: wood still, art mask, synthetic backgrounds
 # --------------------------------------------------------------------------------------------------
+
 
 def _grid(h, w):
     ys, xs = np.mgrid[0:h, 0:w]
@@ -96,7 +97,7 @@ def build_art_mask(wood):
     dil = np.zeros_like(text)
     for dy in range(3):
         for dx in range(3):
-            dil |= pad[dy:dy + h, dx:dx + w]
+            dil |= pad[dy : dy + h, dx : dx + w]
     return np.maximum(m, dil.astype(np.float32)).astype(np.float32)
 
 
@@ -111,9 +112,15 @@ SCENES = {
 # High-resolution scenes (dev/make_scenes.py from in-game cutouts): name -> the builder in preview_scenes.lua.
 # Their art is the image's alpha; "wood" is a synthetic one; the canvas, crop and frame parts are in <name>.json.
 HIRES = {
-    "blizzard-hd": "blizzard", "easyframes-hd": "easyframes",
-    "ellesmere": "ellesmere", "ellesmere-blizzard": "ellesmere", "ellesmere-classic": "ellesmere",
-    "flareui": "flareui", "flareui-modern": "flareui", "daylight": "daylight", "enhanceqol": "enhanceqol",
+    "blizzard-hd": "blizzard",
+    "easyframes-hd": "easyframes",
+    "ellesmere": "ellesmere",
+    "ellesmere-blizzard": "ellesmere",
+    "ellesmere-classic": "ellesmere",
+    "flareui": "flareui",
+    "flareui-modern": "flareui",
+    "daylight": "daylight",
+    "enhanceqol": "enhanceqol",
 }
 for _name in HIRES:
     SCENES[_name] = {"hires": _name}
@@ -178,7 +185,7 @@ def _blur(a, sigma):
         pad[axis] = (r, r)
         p = np.pad(a, pad, mode="reflect")
         n = a.shape[axis]
-        a = sum(k[i] * (p[i:i + n] if axis == 0 else p[:, i:i + n]) for i in range(2 * r + 1))
+        a = sum(k[i] * (p[i : i + n] if axis == 0 else p[:, i : i + n]) for i in range(2 * r + 1))
     return a
 
 
@@ -226,6 +233,7 @@ def make_backgrounds(names, wood, mask, hires=False):
 # Textures
 # --------------------------------------------------------------------------------------------------
 
+
 class TexCache:
     def __init__(self, addon_dir):
         self.dir = addon_dir
@@ -240,7 +248,7 @@ class TexCache:
             return None
         rel = m.group(1).replace("\\", "/")
         base = os.path.join(self.dir, rel)
-        for cand in ([base] if os.path.splitext(base)[1] else [base + ".tga", base + ".png"]):
+        for cand in [base] if os.path.splitext(base)[1] else [base + ".tga", base + ".png"]:
             if os.path.isfile(cand):
                 return cand
         return None
@@ -320,7 +328,7 @@ def render_layer(rec, tex, W, H):
     bx0, bx1 = max(0, int(math.floor(cx - ex))), min(W, int(math.ceil(cx + ex)))
     by0, by1 = max(0, int(math.floor(cy - ey))), min(H, int(math.ceil(cy + ey)))
     clips = [to_img_rect(cr, H) for cr in rec["clips"]]
-    for (a, b, cc, d) in clips:
+    for a, b, cc, d in clips:
         bx0, bx1 = max(bx0, int(math.floor(a))), min(bx1, int(math.ceil(cc)))
         by0, by1 = max(by0, int(math.floor(b))), min(by1, int(math.ceil(d)))
     if bx1 <= bx0 or by1 <= by0:
@@ -354,8 +362,9 @@ def render_layer(rec, tex, W, H):
         hh, ww = arr.shape[:2]
         u = u0 + (u1 - u0) * nxn
         v = v0 + (v1 - v0) * nyn
-        samp = bilinear(arr, u * ww - 0.5, v * hh - 0.5, rec["wrapH"] in ("REPEAT", "MIRROR"),
-                        rec["wrapV"] in ("REPEAT", "MIRROR"))
+        samp = bilinear(
+            arr, u * ww - 0.5, v * hh - 0.5, rec["wrapH"] in ("REPEAT", "MIRROR"), rec["wrapV"] in ("REPEAT", "MIRROR")
+        )
         prem, a_tex = samp[..., :3], samp[..., 3]
 
     # masks: the portrait mask is a circle inscribed in its rect (1 px soft edge); an addon mask texture is sampled
@@ -379,7 +388,7 @@ def render_layer(rec, tex, W, H):
             ma = ma * ((u >= 0) & (u <= 1) & (v >= 0) & (v <= 1))
         m = m * ma
     # clip rects of clipping ancestors
-    for (a, b, cc, d) in clips:
+    for a, b, cc, d in clips:
         m = m * np.clip(np.minimum(np.minimum(xs - a, cc - xs), np.minimum(ys - b, d - ys)) + 0.5, 0, 1)
 
     p = prem * np.array(vc[:3], np.float32) * m[..., None]
@@ -389,7 +398,7 @@ def render_layer(rec, tex, W, H):
 def blend_into(canvas, layer, mode):
     x0, y0, p, a = layer
     h, w = a.shape
-    sl = canvas[y0:y0 + h, x0:x0 + w]
+    sl = canvas[y0 : y0 + h, x0 : x0 + w]
     if mode == "ADD":
         sl += p
     else:  # BLEND (and anything unknown)
@@ -423,6 +432,7 @@ def draw_texts(canvas, texts, H):
     if not texts:
         return canvas
     from PIL import ImageFont
+
     h, w = canvas.shape[:2]
     over = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     d = ImageDraw.Draw(over)
@@ -438,8 +448,15 @@ def draw_texts(canvas, texts, H):
         c = t["color"]
         a = max(0.0, min(1.0, float(t["alpha"]) * float(c[3] if len(c) > 3 and c[3] is not None else 1)))
         fill = tuple(int(255 * float(v)) for v in c[:3]) + (int(255 * a),)
-        d.text((t["x"], H - t["y"]), str(t["text"]), font=font, fill=fill, anchor="mm", stroke_width=stroke,
-               stroke_fill=(0, 0, 0, int(255 * a)))
+        d.text(
+            (t["x"], H - t["y"]),
+            str(t["text"]),
+            font=font,
+            fill=fill,
+            anchor="mm",
+            stroke_width=stroke,
+            stroke_fill=(0, 0, 0, int(255 * a)),
+        )
     o = np.asarray(over, np.float32) / 255
     al = o[..., 3:4]
     return canvas * (1 - al) + o[..., :3] * al
@@ -448,6 +465,7 @@ def draw_texts(canvas, texts, H):
 # --------------------------------------------------------------------------------------------------
 # Lua side
 # --------------------------------------------------------------------------------------------------
+
 
 def parse_toc(addon_dir):
     tocs = glob.glob(os.path.join(addon_dir, "*.toc"))
@@ -514,16 +532,24 @@ def convert(rec):
     return {
         "file": rec["file"],
         "color": lua_list(rec["color"], 4) if rec["color"] is not None else None,
-        "wrapH": rec["wrapH"], "wrapV": rec["wrapV"],
+        "wrapH": rec["wrapH"],
+        "wrapV": rec["wrapV"],
         "blend": rec["blend"] or "BLEND",
         "vc": lua_list(rec["vc"], 4),
-        "alpha": rec["alpha"], "ancAlpha": rec["ancAlpha"], "rot": rec["rot"],
+        "alpha": rec["alpha"],
+        "ancAlpha": rec["ancAlpha"],
+        "rot": rec["rot"],
         "tc": lua_list(rec["tc"], 4),
         "rect": lua_list(rec["rect"], 4),
-        "masks": [{"rect": lua_list(m, 4), "file": m["file"], "wrapH": m["wrapH"], "wrapV": m["wrapV"]}
-                  for m in lua_list(rec["masks"])],
+        "masks": [
+            {"rect": lua_list(m, 4), "file": m["file"], "wrapH": m["wrapH"], "wrapV": m["wrapV"]}
+            for m in lua_list(rec["masks"])
+        ],
         "clips": [lua_list(c, 4) for c in lua_list(rec["clips"])],
-        "strata": rec["strata"], "level": rec["level"], "layer": rec["layer"], "sub": rec["sub"],
+        "strata": rec["strata"],
+        "level": rec["level"],
+        "layer": rec["layer"],
+        "sub": rec["sub"],
         "order": rec["order"],
     }
 
@@ -545,7 +571,14 @@ def run_school(args, school, wanted, on_capture):
     with open(SCENE_LUA, encoding="utf-8") as fh:
         loader(fh.read(), "@preview_scenes.lua")()
     PV = lua.globals().PV
-    opts = {"W": 560, "H": 280, "health": args.health, "frame": args.frame, "scale": args.frame_scale}
+    opts = {
+        "W": 560,
+        "H": 280,
+        "health": args.health,
+        "frame": args.frame,
+        "scale": args.frame_scale,
+        "late": args.late,
+    }
     if "hires" in SCENES[args.frame]:
         meta = hires_meta(args.frame)
         opts.update({"W": meta["W"], "H": meta["H"], "hires": meta, "build": HIRES[args.frame]})
@@ -589,6 +622,7 @@ def run_school(args, school, wanted, on_capture):
 # Output
 # --------------------------------------------------------------------------------------------------
 
+
 def crop_scale(img_f, scale):
     im = Image.fromarray((np.clip(img_f, 0, 1) * 255 + 0.5).astype(np.uint8), "RGB").crop(tuple(CROP))
     return im.resize((im.width * scale, im.height * scale), Image.NEAREST)
@@ -628,32 +662,74 @@ def write_mp4(path, frames, fps=30):
     if not ff:
         return False
     w, h = frames[0].size
-    cmd = [ff, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{w}x{h}", "-r", str(fps),
-           "-i", "-", "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "16", path]
+    cmd = [
+        ff,
+        "-y",
+        "-loglevel",
+        "error",
+        "-f",
+        "rawvideo",
+        "-pix_fmt",
+        "rgb24",
+        "-s",
+        f"{w}x{h}",
+        "-r",
+        str(fps),
+        "-i",
+        "-",
+        "-c:v",
+        "libx264",
+        "-pix_fmt",
+        "yuv420p",
+        "-crf",
+        "16",
+        path,
+    ]
     p = subprocess.run(cmd, input=b"".join(f.tobytes() for f in frames), capture_output=True)
     return p.returncode == 0
 
 
 # --------------------------------------------------------------------------------------------------
 
+
 def main():
     ap = argparse.ArgumentParser(description="Offline preview renderer for the Dynamic Damage addon")
-    ap.add_argument("--school", default="fire", help="physical|holy|fire|nature|frost|shadow|arcane|all (comma list ok)")
+    ap.add_argument(
+        "--school", default="fire", help="physical|holy|fire|nature|frost|shadow|arcane|all (comma list ok)"
+    )
     ap.add_argument("--times", default="0.05,0.15,0.4,0.8,1.5,2.5", help="capture times in seconds, comma separated")
     ap.add_argument("--bg", default="wood", help="wood,sand,snow,dark (comma separated)")
     ap.add_argument("--out", default=os.path.join(HERE, "preview_out"))
     ap.add_argument("--addon", default=ADDON_DIR_DEFAULT, help="addon folder (default: the real one)")
-    ap.add_argument("--do", action="append", help="scenario step, [seconds:]slash text, e.g. 0.7:test fire (repeatable)")
+    ap.add_argument(
+        "--do", action="append", help="scenario step, [seconds:]slash text, e.g. 0.7:test fire (repeatable)"
+    )
     ap.add_argument("--set", action="append", help="SavedVariables override key=value (repeatable; a.b=1 nests)")
     ap.add_argument("--db", help="SavedVariables override as a JSON object")
     ap.add_argument("--health", type=float, default=1.0, help="health bar fill fraction 0..1")
-    ap.add_argument("--frame", default="easyframes", choices=sorted(SCENES),
-                    help="player frame: easyframes (wood.png, from a clip) or blizzard (blizzard.png, the default frame)")
-    ap.add_argument("--frame-scale", type=float, default=1.0,
-                    help="PlayerFrame's own scale (Edit Mode size; 2 = 200%%): the art stays put, the numbers change")
+    ap.add_argument(
+        "--frame",
+        default="easyframes",
+        choices=sorted(SCENES),
+        help="player frame: easyframes (wood.png, from a clip) or blizzard (blizzard.png, the default frame)",
+    )
+    ap.add_argument(
+        "--frame-scale",
+        type=float,
+        default=1.0,
+        help="PlayerFrame's own scale (Edit Mode size; 2 = 200%%): the art stays put, the numbers change",
+    )
+    ap.add_argument(
+        "--late",
+        action="store_true",
+        help="a suite scene's frame appears at PLAYER_ENTERING_WORLD (PlayerFrame shown until then), "
+        "as EllesmereUI's and FlareUI's do",
+    )
     ap.add_argument("--burst", action="store_true", help="default scenario: test <school> burst")
     ap.add_argument("--big", action="store_true", help="default scenario: test <school> big")
-    ap.add_argument("--gif", action="store_true", help="also write a 30 fps GIF (and MP4 if ffmpeg exists), 0..3.5 s, first bg")
+    ap.add_argument(
+        "--gif", action="store_true", help="also write a 30 fps GIF (and MP4 if ffmpeg exists), 0..3.5 s, first bg"
+    )
     ap.add_argument("--gif-seconds", type=float, default=3.5)
     ap.add_argument("--scale", type=int, default=2, help="upscale factor for crops, default 2")
     args = ap.parse_args()
@@ -686,14 +762,19 @@ def main():
                 n = 2 * k
                 wanted.setdefault(n, {"times": [], "gif": False})["gif"] = True
                 gif_steps.append(n)
-        images = {}      # (bg, t) -> PIL crop
+        images = {}  # (bg, t) -> PIL crop
         gif_frames = {}  # n -> PIL crop
 
         def on_capture(n, dump):
             info = wanted[n]
             recs = sorted((convert(dump["recs"][i]) for i in range(1, len(dump["recs"]) + 1)), key=sort_key)
-            texts = [{**{k: dump["texts"][i][k] for k in ("text", "font", "size", "flags", "alpha", "x", "y")},
-                      "color": lua_list(dump["texts"][i]["color"], 4)} for i in range(1, len(dump["texts"]) + 1)]
+            texts = [
+                {
+                    **{k: dump["texts"][i][k] for k in ("text", "font", "size", "flags", "alpha", "x", "y")},
+                    "color": lua_list(dump["texts"][i]["color"], 4),
+                }
+                for i in range(1, len(dump["texts"]) + 1)
+            ]
             layers = []
             for r in recs:
                 lay = render_layer(r, tex, W, H)
@@ -711,9 +792,11 @@ def main():
             for t in info["times"]:
                 nbg = sum(1 for g in layers if g[0])
                 bad = sorted(tex.failed)
-                print(f"[{school}] t={t:g}s visible={len(recs)} (background-strata {nbg}, drawn {len(layers)}) "
-                      f"unanchored={dump['unresolved']} atlas-skipped={dump['atlas']}"
-                      + (f" FAILED-TEXTURES={bad}" if bad else ""))
+                print(
+                    f"[{school}] t={t:g}s visible={len(recs)} (background-strata {nbg}, drawn {len(layers)}) "
+                    f"unanchored={dump['unresolved']} atlas-skipped={dump['atlas']}"
+                    + (f" FAILED-TEXTURES={bad}" if bad else "")
+                )
 
         errors, printed = run_school(args, school, set(wanted), on_capture)
         for e in errors:
@@ -726,7 +809,8 @@ def main():
             im.save(os.path.join(args.out, f"{school}_{bg_name}_{fmt_t(t)}.png"))
         rows = [(bg_name, [(fmt_t(t), images[(bg_name, t)]) for t in times]) for bg_name in bgs]
         contact_sheet([(f"{school}/{r[0]}" if len(schools) > 1 else r[0], r[1]) for r in rows], args.scale).save(
-            os.path.join(args.out, f"{school}_sheet.png"))
+            os.path.join(args.out, f"{school}_sheet.png")
+        )
         sheet_rows_all.append((school, rows[0][1]))
         if args.gif and gif_frames:
             frames = [gif_frames[n] for n in gif_steps]
@@ -736,7 +820,9 @@ def main():
         print(f"[{school}] done in {time.time() - t0:.1f}s")
 
     if len(schools) > 1:
-        contact_sheet(sheet_rows_all, args.scale).save(os.path.join(args.out, f"{'all' if args.school == 'all' else 'multi'}_sheet.png"))
+        contact_sheet(sheet_rows_all, args.scale).save(
+            os.path.join(args.out, f"{'all' if args.school == 'all' else 'multi'}_sheet.png")
+        )
     print(f"sheets in {args.out} ({time.time() - t_start:.1f}s total)")
     return exit_code
 

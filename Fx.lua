@@ -16,6 +16,7 @@
 local ADDON, ns = ...
 local fx = {}
 ns.fx = fx
+local frames = ns.frames
 
 local M = "Interface\\AddOns\\" .. ADDON .. "\\media\\"
 fx.M = M
@@ -51,14 +52,25 @@ local back = CreateFrame("Frame", nil, root)
 local backClip = CreateFrame("Frame", nil, back)
 bc:SetClipsChildren(true)
 backClip:SetClipsChildren(true)
+-- The portrait's shape: what lives on the face is masked to it. Round (Blizzard's, EasyFrames', FlareUI's, DaylightUI's
+-- icon) or square (EllesmereUI's default): dd-square.tga is white with a soft edge.
+local ROUND = "Interface\\CharacterFrame\\TempPortraitAlphaMask"
+local SHAPE_MASK = { square = M .. "dd-square.tga" }
 local mask = pf:CreateMaskTexture()
-mask:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+mask:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 mask:SetAllPoints(pf)
 
 local maskIn = pf:CreateMaskTexture()
-maskIn:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+maskIn:SetTexture(ROUND, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
 maskIn:SetPoint("CENTER", pf, "CENTER", 0, 0)
 maskIn:SetSize(32, 32)
+local shapeNow = ROUND
+local function setShape(shape)
+    local file = SHAPE_MASK[shape] or ROUND
+    if file == shapeNow then return end
+    shapeNow = file
+    for _, m in ipairs({ mask, maskIn }) do m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+end
 -- The level badge sits on the portrait's lower left, over the ring and (on Blizzard's frame) into the face window.
 -- Everything in front (pf, art) is masked off it, so the badge reads as in front of the effects. dd-badgehole.tga
 -- is white with a soft hole of radius 1/BADGE_Q of its width (tools/make_textures.py); placeBadge() sizes it
@@ -90,6 +102,10 @@ end
 local holeBack, holeClip = holeMask(back), holeMask(backClip)
 local fallbackFill = bc:CreateTexture(nil, "BACKGROUND") -- stands in for a fill texture
 fallbackFill:SetAllPoints(bc)
+-- where hit numbers go (Numbers.lua anchors to it once): the portrait, or the bar's left end without one
+local numBox = CreateFrame("Frame", nil, root)
+numBox:SetAllPoints(pf)
+fx.numBox = numBox
 fx.root, fx.pf, fx.bc, fx.bf, fx.art, fx.back, fx.backClip = root, pf, bc, bf, art, back, backClip
 fx.bfc = bfc
 
@@ -128,6 +144,25 @@ function fx.placeBadge()
     end
 end
 
+-- A pale health fill (EllesmereUI's 90% white, DaylightUI's light gradients): ADD light vanishes on it, so the bar
+-- gets a dark underlay while effects show (drawBarShade). Read from the bar's colour when it can be read, else the
+-- provider's hint.
+local PALE = 0.65
+function fx.isPale(desc)
+    local h = desc.health
+    if not h then return false end
+    local r, g, b = frames.call(h.bar, "GetStatusBarColor")
+    local vr, vg, vb = frames.call(h.fill, "GetVertexColor")
+    local known = type(r) == "number" and type(g) == "number" and type(b) == "number"
+        and not (secret(r) or secret(g) or secret(b))
+    if known and type(vr) == "number" and type(vg) == "number" and type(vb) == "number"
+        and not (secret(vr) or secret(vg) or secret(vb)) then
+        r, g, b = r * vr, g * vg, b * vb
+    end
+    if known then return 0.2126 * r + 0.7152 * g + 0.0722 * b > PALE end
+    return desc.pale == true
+end
+
 -- Lay the holders over a frame descriptor (Frames.lua). Only anchors and copies numbers: Frames.lua measured them.
 function fx.resolve(desc)
     if not (desc and desc.frame) then return false end
@@ -136,6 +171,11 @@ function fx.resolve(desc)
     for k, v in pairs(desc.geo) do geo[k] = v end
     local P = geo.P
     local p = desc.portrait
+    -- no portrait at all (EnhanceQoL, FlareUI's modern look): pf is only the origin of art coords, at the frame's left
+    -- end, and nothing that lives on a face draws (pf hidden, no portrait particles, numbers on the bar)
+    geo.noPortrait = p == nil
+    -- tall bars (EllesmereUI's 46 of 52): decorative sizes stop growing at 0.45 P; clipping keeps the real B
+    geo.Bd = min(geo.B, 0.45 * P)
     pf:ClearAllPoints(); bc:ClearAllPoints(); bf:ClearAllPoints()
     if geo.stand then -- no measurable portrait: a stand-in square at the frame's left end
         pf:SetPoint("LEFT", f, "LEFT", 0, 0)
@@ -143,12 +183,19 @@ function fx.resolve(desc)
     else
         pf:SetAllPoints(p)
     end
+    pf:SetShown(not geo.noPortrait)
+    setShape(geo.shape)
     maskIn:SetSize(P * geo.inner, P * geo.inner)
     local h = desc.health
     if h then
         fx.fill = h.fill -- anchor to it, never measure it (follows secret health)
         fx.bar = h.bar -- the StatusBar, for /dd layers
-        bc:SetAllPoints(h.anchor)
+        if geo.clipL > 0 then -- the bar's start is under the portrait: our bar box starts at its edge
+            bc:SetPoint("TOPLEFT", h.anchor, "TOPLEFT", geo.clipL, 0)
+            bc:SetPoint("BOTTOMRIGHT", h.anchor, "BOTTOMRIGHT", 0, 0)
+        else
+            bc:SetAllPoints(h.anchor)
+        end
     else -- no bar: a strip right of the portrait
         bc:SetPoint("LEFT", pf, "RIGHT", 4, 0)
         bc:SetPoint("RIGHT", f, "RIGHT", 0, 0)
@@ -157,13 +204,34 @@ function fx.resolve(desc)
         fx.bar = nil
     end
     bf:SetAllPoints(bc)
+    -- the bar's own settings, read not assumed (FlareUI and DaylightUI reverse their target bars; EllesmereUI can
+    -- reverse or stand the player's): a reversed fill grows from the right, a vertical bar gets no bar effects
+    local bar = h and h.bar
+    local rev, orient = frames.call(bar, "GetReverseFill"), frames.call(bar, "GetOrientation")
+    geo.reverse = (not secret(rev)) and rev == true
+    geo.vertical = (not secret(orient)) and orient == "VERTICAL"
+    fx.fillEdge = geo.reverse and "LEFT" or "RIGHT"
     bfc:ClearAllPoints()
-    bfc:SetPoint("TOPLEFT", bc, "TOPLEFT", 0, geo.B)
-    bfc:SetPoint("BOTTOMRIGHT", fx.fill, "BOTTOMRIGHT", 0, -geo.B) -- secret width from here on: never read it
+    if geo.reverse then
+        bfc:SetPoint("TOPLEFT", fx.fill, "TOPLEFT", 0, geo.B)
+        bfc:SetPoint("BOTTOMRIGHT", bc, "BOTTOMRIGHT", 0, -geo.B) -- secret width from here on: never read it
+    else
+        bfc:SetPoint("TOPLEFT", bc, "TOPLEFT", 0, geo.B)
+        bfc:SetPoint("BOTTOMRIGHT", fx.fill, "BOTTOMRIGHT", 0, -geo.B) -- secret width from here on: never read it
+    end
+    for _, holder in ipairs({ bc, bf, bfc }) do holder:SetShown(not geo.vertical) end
+    fx.pale = fx.isPale(desc)
     art:ClearAllPoints()
     art:SetPoint("TOPLEFT", pf, "TOPLEFT", 0, 0)
     art:SetPoint("BOTTOMLEFT", pf, "BOTTOMLEFT", 0, 0)
     fx.portrait, fx.barBox = p, h and h.anchor or nil
+    numBox:ClearAllPoints()
+    if geo.noPortrait then -- the number goes on the bar's left end instead
+        numBox:SetPoint("LEFT", bc, "LEFT", 0, 0)
+        numBox:SetSize(geo.W / 3, max(geo.B, P * 0.6))
+    else
+        numBox:SetAllPoints(pf)
+    end
     setSilhouette(desc.sil or "")
     art:SetWidth(geo.A)
     back:ClearAllPoints()
@@ -205,6 +273,29 @@ local LEVELS = { root = 0, bar = 1, barFree = 2, pf = 3, art = 4 }
 local laid = { strata = nil, ours = nil }
 fx.laid = laid
 
+-- A UI suite's frame (not toplevel, so its levels stay put) is different: we take its own strata, just above its
+-- highest child there. So their bits in a higher strata (EllesmereUI's cast and absorb bars, HIGH) stay over our
+-- effects, and a window opened over the frame covers us too, as it covers the frame.
+local MAX_WALK = 300
+local function topLevel(f, strata)
+    local top, seen = 0, 0
+    local function walk(depth, ...)
+        for i = 1, select("#", ...) do
+            local c = select(i, ...)
+            seen = seen + 1
+            if seen > MAX_WALK then return end
+            local st, lv = frames.call(c, "GetFrameStrata"), frames.call(c, "GetFrameLevel")
+            if not secret(st) and st == strata and not secret(lv) and type(lv) == "number" and lv > top then
+                top = lv
+            end
+            if depth < 4 then walk(depth + 1, frames.call(c, "GetChildren")) end
+        end
+    end
+    walk(0, f)
+    return top
+end
+fx.topLevel = topLevel
+
 -- The driver calls this every frame while an effect plays; it only re-applies when the frame's strata has moved.
 function fx.layer(force)
     local f = fx.target
@@ -215,17 +306,19 @@ function fx.layer(force)
         strata = "LOW"
     end
     if not force and strata == laid.strata then return end
-    local ours = NEXT_STRATA[strata] or "MEDIUM"
-    laid.strata, laid.ours = strata, ours
+    local same = fx.desc and fx.desc.layer == "same"
+    local ours = same and strata or NEXT_STRATA[strata] or "MEDIUM"
+    local base = same and min(9990, topLevel(f, strata) + 1) or 0
+    laid.strata, laid.ours, laid.base = strata, ours, base
     root:SetFrameStrata(ours) -- before the levels: a strata change can re-level children
     back:SetFrameStrata("BACKGROUND")
     backClip:SetFrameStrata("BACKGROUND")
-    root:SetFrameLevel(LEVELS.root)
-    bc:SetFrameLevel(LEVELS.bar)
-    bfc:SetFrameLevel(LEVELS.bar)
-    bf:SetFrameLevel(LEVELS.barFree)
-    pf:SetFrameLevel(LEVELS.pf)
-    art:SetFrameLevel(LEVELS.art)
+    root:SetFrameLevel(base + LEVELS.root)
+    bc:SetFrameLevel(base + LEVELS.bar)
+    bfc:SetFrameLevel(base + LEVELS.bar)
+    bf:SetFrameLevel(base + LEVELS.barFree)
+    pf:SetFrameLevel(base + LEVELS.pf)
+    art:SetFrameLevel(base + LEVELS.art)
 end
 
 -- A region's rect in UIParent units (y up), or nil when any of it can't be read (unlaid, secret).
@@ -304,8 +397,9 @@ function fx.drift(t, clock, pxPerSec, W, B, upto)
     if upto then
         w = max(1, W * upto)
         t:ClearAllPoints()
-        t:SetPoint("TOPLEFT", bc, "TOPLEFT", 0, 0)
-        t:SetPoint("BOTTOMLEFT", bc, "BOTTOMLEFT", 0, 0)
+        local side = geo.reverse and "RIGHT" or "LEFT" -- it grows in from where the fill starts
+        t:SetPoint("TOP" .. side, bc, "TOP" .. side, 0, 0)
+        t:SetPoint("BOTTOM" .. side, bc, "BOTTOM" .. side, 0, 0)
         t:SetWidth(w)
     end
     t:SetTexCoord(-off, -off + w / tileW, 0, 1)
@@ -356,13 +450,13 @@ function fx.easeOut(x) x = min(1, max(0, x)) return 1 - (1 - x) * (1 - x) end
 local function topY(x)
     local r, y = geo.P / 2, -geo.tt
     local dx = x - r
-    if dx > -r and dx < r then y = max(y, -r + sqrt(r * r - dx * dx)) end
+    if dx > -r and dx < r and not geo.noPortrait then y = max(y, -r + sqrt(r * r - dx * dx)) end
     return y
 end
 local function botY(x)
     local r, y = geo.P / 2, -geo.mb
     local dx = x - r
-    if dx > -r and dx < r then y = min(y, -r - sqrt(r * r - dx * dx)) end
+    if dx > -r and dx < r and not geo.noPortrait then y = min(y, -r - sqrt(r * r - dx * dx)) end
     return y
 end
 fx.topY, fx.botY = topY, botY
@@ -419,6 +513,20 @@ end
 -- to black when it stays on between hits
 local shadeLevel, sr, sg, sb = 0, 0, 0, 0
 local SHADE_ALPHA = 0.3 -- its strength at 100% intensity: repeated hits must not deepen it
+-- On a pale bar: the filled part darkens (BLEND, under every bar effect) while effects show, so their light has
+-- something to show against. Never at rest: the bar looks as the player set it between hits.
+local barShade = bfc:CreateTexture(nil, "ARTWORK", nil, -8)
+barShade:SetColorTexture(1, 1, 1, 1)
+barShade:SetBlendMode("BLEND")
+barShade:SetAllPoints(bc)
+barShade:Hide()
+local BAR_SHADE = 0.45
+function fx.drawBarShade(present)
+    if not fx.pale or present <= 0 then barShade:Hide() return end
+    barShade:SetVertexColor(sr, sg, sb)
+    barShade:SetAlpha(min(1, BAR_SHADE * present * fx.shadeGain))
+    barShade:Show()
+end
 fx.shadeGain = 1 -- the Shade intensity setting; set by the driver
 
 local function ease(v, goal, k)
@@ -459,7 +567,7 @@ function fx.restShade()
     shadeLevel, sr, sg, sb = 1, 0, 0, 0
     paintShade()
 end
-function fx.hideShade() shade:Hide(); shadeLevel, sr, sg, sb = 0, 0, 0, 0 end
+function fx.hideShade() shade:Hide(); barShade:Hide(); shadeLevel, sr, sg, sb = 0, 0, 0, 0 end
 
 -- Particles ---------------------------------------------------------------------------------------------------
 -- An emitter is a table; sizes and speeds are in portrait units (P), y up:
@@ -570,6 +678,7 @@ function fx.drawParticles(s, I, dt, style)
     local P, A = geo.P, geo.A
     for ei, e in ipairs(s.emit) do
         local on = ((e.style == nil and e.styles == nil) or e.style == style or (e.styles ~= nil and e.styles[style]))
+            and not (geo.noPortrait and (e.at == "portrait" or e.at == "orbit"))
             and (e.variant == nil or e.variant == s.variant)
         local add = 0
         if s.burst then

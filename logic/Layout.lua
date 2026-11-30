@@ -56,6 +56,12 @@ function layout.geo(i)
         local fr = f and f.r
         g.W = (fr and pr and fr > pr) and (fr - pr - 4) or P * 3
     end
+    -- a bar that runs on under the portrait (FlareUI's ring): its effects start at the portrait's right edge
+    g.clipL = 0
+    if h and pw and pw > 4 and p.r > h.l and p.r < h.r then
+        g.clipL = p.r - h.l
+        g.W = max(8, g.W - g.clipL)
+    end
     g.A = (l and r and r > l) and (r - l) or max(40, P * 4)
     local noPortrait = (i.hasPortrait and not (pw and pw > 4)) and true or false
     g.provisional = noPortrait or not (l and top) or ((i.hasBar and not (r and l and r > l)) and true or false)

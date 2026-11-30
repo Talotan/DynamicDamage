@@ -28,7 +28,13 @@ MX, MY = 0.55, 0.55
 # frame (1.60.1 screenshot, P = 74 px; bar end 3.12P from /dd geo in game): the name box sits on top of the bars, so
 # the band starts at its top (0.11P) and ends at the border under the mana bar (0.92P); the ring reaches 0.545P from
 # the centre and the bronze border 0.08P past the bar's end, so the glow's bright edge clears both.
-SILHOUETTES = {"": (3.4, 0.2, 0.86, 0.5, 0.0), "-b": (3.12, 0.11, 0.92, 0.545, 0.08)}
+# "-bar": no portrait (EnhanceQoL, FlareUI's modern look) or a square one flush with the bars (EllesmereUI): just the
+# band, the art box's full height from its left end (a sixth value: where the band starts; no disc).
+SILHOUETTES = {
+    "": (3.4, 0.2, 0.86, 0.5, 0.0),
+    "-b": (3.12, 0.11, 0.92, 0.545, 0.08),
+    "-bar": (4.5, 0.0, 1.0, None, 0.0, 0.0),
+}
 # The level badge mask: white, a soft hole of radius 1/BADGE_Q of the width. Must match BADGE_Q in Fx.lua.
 BADGE_Q = 48
 
@@ -61,23 +67,26 @@ def smooth(e0, e1, x):
 
 
 def silhouette_sdf(w, h, sil):
-    A_ASSUMED, BAR_TOP, BAR_BOT, RING, OVER = sil
+    A_ASSUMED, BAR_TOP, BAR_BOT, RING, OVER = sil[:5]
+    START = sil[5] if len(sil) > 5 else 0.5
     xs = np.linspace(-MX, A_ASSUMED + MX, w, dtype=np.float32)
     ys = np.linspace(-MY, 1 + MY, h, dtype=np.float32)
     x, y = np.meshgrid(xs, ys)
-    disc = np.hypot(x - 0.5, y - 0.5) - RING
-    # rounded box from the portrait centre to the bar end (plus the frame's border past it)
+    # rounded box from the portrait centre (or the band's start) to the bar end (plus the frame's border past it)
     end = A_ASSUMED + OVER
-    cx, cy = (0.5 + end) / 2, (BAR_TOP + BAR_BOT) / 2
-    hx, hy, r = (end - 0.5) / 2, (BAR_BOT - BAR_TOP) / 2, 0.12
+    cx, cy = (START + end) / 2, (BAR_TOP + BAR_BOT) / 2
+    hx, hy, r = (end - START) / 2, (BAR_BOT - BAR_TOP) / 2, 0.12
     qx, qy = np.abs(x - cx) - hx + r, np.abs(y - cy) - hy + r
     box = np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r
+    edge = np.minimum.reduce([x + MX, A_ASSUMED + MX - x, y + MY, 1 + MY - y])
+    if RING is None:  # no portrait disc: the band alone
+        return box, smooth(0.0, 0.18, edge)
+    disc = np.hypot(x - 0.5, y - 0.5) - RING
     # smooth union, so the disc flows into the bar instead of meeting it at a corner
     k = 0.18
     hmix = np.clip(0.5 + 0.5 * (box - disc) / k, 0, 1)
     d = box * (1 - hmix) + disc * hmix - k * hmix * (1 - hmix)
     # fade to zero at the texture border so stretching never shows an edge
-    edge = np.minimum.reduce([x + MX, A_ASSUMED + MX - x, y + MY, 1 + MY - y])
     return d, smooth(0.0, 0.18, edge)
 
 
@@ -885,6 +894,15 @@ def badge_hole():
     save(rgba(smooth(0.9, 1.06, d)), "dd-badgehole.tga")
 
 
+def square_mask():
+    """A square portrait's mask (EllesmereUI): white to within a texel of the edge, so what lives on the face stops at
+    its square edge as the round mask stops at a round one."""
+    n = 128
+    c = np.abs((np.arange(n, dtype=np.float32) + 0.5) - n / 2)
+    d = n / 2 - np.maximum(c[None, :], c[:, None])  # texels in from the nearest edge
+    save(rgba(np.clip(d - 0.5, 0, 1)), "dd-square.tga")
+
+
 # Basic shapes: soft dot, vignette, ring, sparkle, flame tongue, and the bar-end pieces. Sizes and falloff are set so
 # the effects tuned on the earlier stand-ins keep their look; the drawing is our own.
 
@@ -1122,7 +1140,7 @@ def nova():
 
 
 ALL = (halo, shade, vine, rot, smoke, drip, shard, tentacle, rays, lance, ice_disc, ice_crack, rime_frames,
-       grip, bolt, slash, cut, swish, veins, magma, frost, swirl, bar_hole, badge_hole, soft_dot, vignette, ring,
+       grip, bolt, slash, cut, swish, veins, magma, frost, swirl, bar_hole, badge_hole, square_mask, soft_dot, vignette, ring,
        sparkle, flame, bar_tick, bar_blink, crust, embers, ice_bolt, nova)
 
 if __name__ == "__main__":

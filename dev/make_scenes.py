@@ -62,6 +62,8 @@ def main():
             "parts": sc["parts"],
             "crop": [PAD - SHOW, PAD - SHOW, canvas.width - PAD + SHOW, canvas.height - PAD + SHOW],
         }
+        if "look" in sc:  # the suite's own style name, what its style API answers (K.look in the builders)
+            meta["look"] = sc["look"]
         json.dump(meta, open(os.path.join(HIRES, f"{name}.json"), "w", encoding="utf-8"), indent=1)
         print(f"{name}: canvas {canvas.width}x{canvas.height}, origin {meta['origin']}")
         if args.check:
