@@ -111,7 +111,7 @@ fx.bfc = bfc
 
 -- Sizes from resolve() (logic/Layout.lua says what each is), all in our own units. Never measure bc/bf/fill: the
 -- fill's rect follows your (secret) health, so anything anchored to it measures as a secret number.
-local geo = { P = 0, B = 0, W = 0, A = 0, H = 0, bt = 0, bb = 0, mb = 0, tt = 0, inner = 0.8, vineIn = 0,
+local geo = { P = 0, B = 0, W = 0, A = 0, H = 0, bt = 0, bb = 0, mb = 0, tt = 0, inner = 0.8, face = 0.8, vineIn = 0,
     bx = -0.34, by = -0.35, br = 0.18, badgeFrom = "assumed", profile = "easyframes", provisional = false }
 fx.geo = geo
 fx.fill = fallbackFill
@@ -186,6 +186,8 @@ function fx.resolve(desc)
     pf:SetShown(not geo.noPortrait)
     setShape(geo.shape)
     maskIn:SetSize(P * geo.inner, P * geo.inner)
+    -- face effects are discs: on a square face they grow to the square's corners (its mask trims them square)
+    geo.face = geo.inner * (geo.shape == "square" and 1.42 or 1)
     local h = desc.health
     if h then
         fx.fill = h.fill -- anchor to it, never measure it (follows secret health)
@@ -226,9 +228,9 @@ function fx.resolve(desc)
     art:SetPoint("BOTTOMLEFT", pf, "BOTTOMLEFT", 0, 0)
     fx.portrait, fx.barBox = p, h and h.anchor or nil
     numBox:ClearAllPoints()
-    if geo.noPortrait then -- the number goes on the bar's left end instead
-        numBox:SetPoint("LEFT", bc, "LEFT", 0, 0)
-        numBox:SetSize(geo.W / 3, max(geo.B, P * 0.6))
+    if geo.noPortrait then -- over the bar's top edge at 65% (clear of a name or level left, buffs above left)
+        numBox:SetPoint("BOTTOM", bc, "TOPLEFT", geo.W * 0.65, 2)
+        numBox:SetSize(geo.W * 0.3, P * 0.5)
     else
         numBox:SetAllPoints(pf)
     end
@@ -514,18 +516,19 @@ end
 -- to black when it stays on between hits
 local shadeLevel, sr, sg, sb = 0, 0, 0, 0
 local SHADE_ALPHA = 0.3 -- its strength at 100% intensity: repeated hits must not deepen it
--- On a pale bar: the filled part darkens (BLEND, under every bar effect) while effects show, so their light has
--- something to show against. Never at rest: the bar looks as the player set it between hits.
+-- On a pale bar: the filled part takes a deep shade of the school's colour (BLEND, under every bar effect) for the
+-- hit flash, from impact, so the light on it reads and the bar never just goes grey. Never at rest.
 local barShade = bfc:CreateTexture(nil, "ARTWORK", nil, -8)
 barShade:SetColorTexture(1, 1, 1, 1)
 barShade:SetBlendMode("BLEND")
 barShade:SetAllPoints(bc)
 barShade:Hide()
-local BAR_SHADE = 0.45
-function fx.drawBarShade(present)
-    if not fx.pale or present <= 0 then barShade:Hide() return end
-    barShade:SetVertexColor(sr, sg, sb)
-    barShade:SetAlpha(min(1, BAR_SHADE * present * fx.shadeGain))
+local BAR_SHADE, BAR_TINT = 0.45, 0.35
+-- level: the landed hit flash (0..1); glow: that school's colour
+function fx.drawBarShade(level, glow)
+    if not fx.pale or level <= 0.02 or not glow then barShade:Hide() return end
+    barShade:SetVertexColor(glow[1] * BAR_TINT, glow[2] * BAR_TINT, glow[3] * BAR_TINT)
+    barShade:SetAlpha(min(1, BAR_SHADE * level))
     barShade:Show()
 end
 fx.shadeGain = 1 -- the Shade intensity setting; set by the driver

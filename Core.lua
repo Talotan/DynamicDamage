@@ -148,6 +148,7 @@ local function step(dt)
     lead = order[1] or lead -- a lingering spell keeps its underlay through a melee swing (physical never lingers)
 
     local present = 0 -- 1 while any glow or effect is showing: the shade has one strength
+    local landed, landedBy = 0, nil -- the strongest hit flash that has landed, for a pale bar's underlay
     for _, s in ipairs(SCHOOLS) do
         local tempo = tempoOf(s)
         local age, sdt = (now - s.flashAt) * tempo, dt * tempo -- school time
@@ -186,6 +187,7 @@ local function step(dt)
                 s.burst = nil
             end
             present = max(present, F > 0 and 1 or min(1, I / 0.45))
+            if hitAge >= 0 and F > landed then landed, landedBy = F, s end
         else
             hideAll(s)
         end
@@ -194,7 +196,7 @@ local function step(dt)
     local resting = (visible and db.shade and db.shadeAlways) and true or false -- Always on: the shade stays
     local shadeTo = resting and 1 or (visible and db.shade and present) or 0
     fx.drawShade(shadeTo, dt, present > 0 and tinted and tinted.dark or nil)
-    fx.drawBarShade(visible and present or 0)
+    fx.drawBarShade(visible and landed or 0, landedBy and landedBy.glow)
     if not any and fx.shadeSettled(resting) then
         root:SetScript("OnUpdate", nil)
         if not resting then

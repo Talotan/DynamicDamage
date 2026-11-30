@@ -59,7 +59,7 @@ local function rimStrike(A, B, lit, reach, a, litA, P, cr, cg, cb, lr, lg, lb)
     local f = max(0, min(1, reach)) * (STRIKE_FRAMES - 1) + 1
     local row = min(STRIKE_FRAMES - 1, fx.floor(f))
     local frac = f - row
-    local size = P * geo.inner * 1.04
+    local size = P * geo.inner * 1.04 -- the rim itself: stays on the window's edge
     centre(A, pf, "CENTER", 0, 0, size)
     strikeRow(A, row)
     show(A, a * (1 - frac), cr, cg, cb)
@@ -231,7 +231,7 @@ school({
     Draw = function(s, I, F, age, clock, P)
         local real = GetTime() - s.flashAt
         local j = real < 0.12 and (random(3) - 2) or 0 -- a 1 px jolt, always real-time short
-        centre(s.thump, pf, "CENTER", j, -j, P * geo.inner * 1.15)
+        centre(s.thump, pf, "CENTER", j, -j, P * geo.face * 1.15)
         show(s.thump, 0.5 * s.amp * lin(age, 0.45), 0.45, 0.02, 0.02)
         if not ns.db.meleeSlash then -- off in the options: melee hits can come fast
             hideAll(s, CUT_TEX)
@@ -306,7 +306,7 @@ school({
     Draw = function(s, I, F, age, clock, P, B, W)
         s.embers:ClearAllPoints()
         s.embers:SetPoint("RIGHT", fx.fill, "RIGHT", 0, 0)
-        s.embers:SetSize(8 * B, B)
+        s.embers:SetSize(8 * B, fx.geo.B) -- full bar height: B is capped on tall bars
         local n = fx.floor(clock / 3.2 * 128) % 128
         local c, r = n % 4, fx.floor(n / 4)
         s.embers:SetTexCoord(c / 4, (c + 1) / 4, r / 32, (r + 1) / 32)
@@ -319,7 +319,7 @@ school({
         -- the hit: magma cracks split in from the rim, glow white-hot, then cool (darker, redder) and close
         local rp = strikeReach(age, MAGMA)
         local cool = min(1, max(0, (age - MAGMA.IN) / (MAGMA.HOLD + MAGMA.OUT)))
-        centre(s.scorch, pf, "CENTER", 0, 0, P * geo.inner * 1.3)
+        centre(s.scorch, pf, "CENTER", 0, 0, P * geo.face * 1.3)
         show(s.scorch, 0.35 * rp, 0.35, 0.16, 0.06)
         rimStrike(s.magmaA, s.magmaB, s.magmaLit, rp, min(1, 2 * rp) * (0.7 + 0.3 * s.amp),
             0.8 * s.amp * rp * (1 - cool), P, 1, 1 - 0.45 * cool, 1 - 0.75 * cool, 1, 0.55, 0.15)
@@ -444,11 +444,11 @@ local function drawShatter(s, age, P)
     local held = age < SHATTER and min(1, age / 0.04) or lin(age - SHATTER, 0.1)
     local burst = age > SHATTER and 0.1 * min(1, (age - SHATTER) / 0.1) or 0
     local k = 0.6 + 0.4 * s.amp
-    centre(s.freeze, pf, "CENTER", 0, 0, P * geo.inner * (1 + burst))
+    centre(s.freeze, pf, "CENTER", 0, 0, P * geo.face * (1 + burst))
     show(s.freeze, 0.95 * k * held, 1, 1, 1)
-    centre(s.crack, pf, "CENTER", 0, 0, P * geo.inner * (1 + burst))
+    centre(s.crack, pf, "CENTER", 0, 0, P * geo.face * (1 + burst))
     show(s.crack, k * held * min(1, max(0, (age - 0.1) / 0.06)), 1, 1, 1)
-    centre(s.flare, pf, "CENTER", 0, 0, P * geo.inner * 1.2)
+    centre(s.flare, pf, "CENTER", 0, 0, P * geo.face * 1.2)
     show(s.flare, 0.5 * pop(age, 0.14) + 0.6 * pop(age - SHATTER, 0.14), 0.8, 0.93, 1)
 end
 
@@ -467,7 +467,7 @@ local function drawSlash(s, P)
     local sx, sy = bladeTurn(s)
     FLECKS.arc[1], FLECKS.arc[2] = turnAngle(FLECK_ARC[1], sx, sy), turnAngle(FLECK_ARC[2], sx, sy)
     drawBlade(FROST_BLADE, s.slash, s.slashDark, s.slashTip, real, s.amp, P, sx, sy)
-    centre(s.flare, pf, "CENTER", 0, 0, P * geo.inner * 1.2)
+    centre(s.flare, pf, "CENTER", 0, 0, P * geo.face * 1.2)
     show(s.flare, 0.5 * pop(real - 0.03, 0.18), 0.8, 0.93, 1)
 end
 
@@ -531,7 +531,7 @@ local function drawBolt(s, P, tempo)
     show(s.nova, s.amp * min(1, n / 0.03) * held, 1, 1, 1)
     centre(s.novaLit, pf, "CENTER", 0, 0, P * (1.1 + 1.0 * easeOut(n / 0.3)))
     show(s.novaLit, 0.35 * s.amp * lin(n, 0.3), 0.7, 0.9, 1)
-    centre(s.flare, pf, "CENTER", 0, 0, P * geo.inner * 1.2)
+    centre(s.flare, pf, "CENTER", 0, 0, P * geo.face * 1.2)
     show(s.flare, 0.7 * pop(n, 0.2), 0.8, 0.93, 1)
     return s.amp * min(1, n / 0.03) * lin(n, BOLT.PUNCH)
 end
@@ -590,7 +590,7 @@ school({
         if style ~= "ice" then hideAll(s, ICE_TEX) end
         if style ~= "shatter" then hideAll(s, SHATTER_TEX) end
         if style == "ice" then s.rimGlow:Hide() else
-            centre(s.rimGlow, pf, "CENTER", 0, 0, P * geo.inner * (1.05 + 0.2 * lin(age, 0.25)))
+            centre(s.rimGlow, pf, "CENTER", 0, 0, P * geo.face * (1.05 + 0.2 * lin(age, 0.25)))
             show(s.rimGlow, 0.35 * I, 0.6, 0.85, 1)
         end
         local g = grow(s, I, dt, FROST_GROW)
@@ -635,9 +635,9 @@ local function drawCorruption(s, I, F, age, clock, P, dt)
     local rp = strikeReach(age, VEIN) -- this hit's veins; a little corruption stays at the rim while it lingers
     rimStrike(s.veinA, s.veinB, s.veinLit, max(rp, 0.25 * min(1, I * 2)), max(rp, 0.45 * I), 0.7 * F * rp, P,
         1, 1, 1, 0.7, 0.4, 1) -- the veins flare violet as they bite
-    centre(s.voidIn, pf, "CENTER", 0, 0, P * geo.inner * 1.15) -- the window's edge darkens, inside the ring
+    centre(s.voidIn, pf, "CENTER", 0, 0, P * geo.face * 1.15) -- the window's edge darkens, inside the ring
     show(s.voidIn, 0.45 * I + 0.4 * F, 0.06, 0, 0.12)
-    centre(s.dim, pf, "CENTER", 0, 0, P * geo.inner * 1.1)
+    centre(s.dim, pf, "CENTER", 0, 0, P * geo.face * 1.1)
     show(s.dim, 0.45 * F + 0.15 * I, 0.05, 0, 0.1)
     -- the vortex: centred on the bar's far end, behind the frame, so only the part outside the frame shows
     local g = grow(s, I, dt, 0.4)
@@ -853,7 +853,7 @@ school({
         -- the bar flash: one pulse as the damage arrives, decaying like the hit tick (Bar flash option)
         s.blink:ClearAllPoints()
         s.blink:SetPoint("RIGHT", fx.fill, "RIGHT", 0, 0)
-        s.blink:SetSize(4 * B, B)
+        s.blink:SetSize(4 * B, fx.geo.B) -- full bar height: B is capped on tall bars
         local pulse = (ns.db.barFlash and age < 0.45) and fx.exp(-age / 0.15) or 0
         show(s.blink, 0.5 * s.amp * pulse, 0.8, 0.55, 1)
     end,
