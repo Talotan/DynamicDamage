@@ -1,0 +1,21 @@
+{
+    "$schema": "https://raw.githubusercontent.com/LuaLS/vscode-lua/master/setting/schema.json",
+    "runtime.version": "Lua 5.1",
+    "workspace.ignoreDir": [
+        ".git",
+        ".venv",
+        "Libs",
+        "tests",
+        "tools",
+        "dist",
+        ".release"
+    ],
+    "diagnostics.globals": [
+        "DynamicDamageDB",
+        "DynamicDamage_OnAddonCompartmentClick",
+        "PlayerFrameHealthBar",
+        "SLASH_DYNAMICDAMAGE1",
+        "SLASH_DYNAMICDAMAGE2",
+        "SlashCmdList"
+    ]
+}
