@@ -10,7 +10,7 @@
 --         so the empty part of the bar never takes a school's colour, whatever your health
 --   art   portrait left to bar end, portrait top to bottom: particles and front effects; origin of art coords
 --   back  BACKGROUND strata, the halo box (art plus margins): halo, shade and anything that should sit
---         behind the frame art (tentacles, rune halos), so the frame's own art always stays on top
+--         behind the frame art (rune halos, the shadow vortex), so the frame's own art always stays on top
 --   backClip  BACKGROUND strata too, clipped on the left at the portrait's middle: things that slide out from
 --         behind the portrait (nature's vines) can never show left of it
 local ADDON, ns = ...
@@ -746,9 +746,9 @@ end
 --   radial (outward speed from the portrait's centre), alignR (lie along that radius),
 --   y0 (start offset up), vx/vy (+ vxr/vyr random spread), grav, sway/swayHz, spin/spinr, grow (size gain over life),
 --   env ("sin" in-out, "fade" out, "flash" fast in, slow out), rows (atlas rows, one picked per particle),
---   align (rotate with velocity; the art points down), orbitR/orbitW/orbitFlat, style (only when that style is on;
---   styles = a set of them), variant (only when the school's current hit has that s.variant: frost's bolt or slash),
---   delay (the hit's burst waits this long: a shatter after the freeze, sparks when the bolt lands),
+--   align (rotate with velocity; the art points down), orbitR/orbitW/orbitFlat,
+--   variant (only when the school's current hit has that s.variant: frost's bolt or slash),
+--   delay (the hit's burst waits this long: sparks when the bolt lands),
 --   hang (a drop: it swells for `hang` seconds with its tip held where it spawned, then falls; `tip` is the share of
 --   the texture's height from its centre up to that tip, so nothing of it ever sits above the spawn point. Its life
 --   ends with the fall, not by `life`: solid until `full` seconds of fall, gone by `gone`).
@@ -862,12 +862,11 @@ local function envelope(p, k, age)
     return sin(k * pi)
 end
 
--- I: linger level; style: this school's current style key (or nil)
-function fx.drawParticles(s, I, dt, style)
+-- I: linger level
+function fx.drawParticles(s, I, dt)
     local P, A = geo.P, geo.A
     for ei, e in ipairs(s.emit) do
-        local on = ((e.style == nil and e.styles == nil) or e.style == style or (e.styles ~= nil and e.styles[style]))
-            and not (geo.noPortrait and (e.at == "portrait" or e.at == "orbit"))
+        local on = not (geo.noPortrait and (e.at == "portrait" or e.at == "orbit"))
             and (e.variant == nil or e.variant == s.variant)
         local add = 0
         if s.burst then

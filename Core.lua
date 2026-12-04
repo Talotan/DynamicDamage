@@ -22,8 +22,6 @@ local DEFAULTS = {
     minimap = true,
     minimapAngle = 200,
     style = "both",
-    frostStyle = "ice",
-    shadowStyle = "corruption",
     meleeSlash = true,
     barFlash = false,
     frameLook = "auto",
@@ -42,9 +40,6 @@ local DEFAULTS = {
 }
 local OUTLINES = { [""] = true, OUTLINE = true, THICKOUTLINE = true, ["MONOCHROME,OUTLINE"] = true }
 local STYLES = { both = true, glow = true, effects = true }
--- hidden looks, kept for later (unlisted slash commands, not in the options): frost "shatter" (0.7), shadow "grip"
--- (0.7) and "tentacles" (0.6).
-local FROST_STYLES = { ice = true, shatter = true }
 -- which frame's art the effects fit: auto-detected, or picked (Options, Player frame type; or /dd framelook)
 -- (every look Frames.lua knows, but "custom": that one is an alias for a frame picked by hand)
 local FRAME_LOOKS, FRAME_LOOK_LIST = { auto = true }, {}
@@ -55,7 +50,6 @@ for key in pairs(ns.frames.LOOKS) do
     end
 end
 table.sort(FRAME_LOOK_LIST)
-local SHADOW_STYLES = { corruption = true, grip = true, tentacles = true }
 local db
 
 -- Two clocks. The hit's own animation (strike, shatter, flash, particles) plays at its school's pace: a school's
@@ -139,14 +133,13 @@ end
 local clock = 0
 local order = {}
 local root = fx.root
--- a school's animation pace; a style may keep its own (the old tentacles were written at pace 1)
+-- a school's animation pace
 local function tempoOf(s)
     -- physical's pulse: its 0.45 s look (T.FLASH_END) stretched to the Melee pulse setting
     if s.pulseKey then
         return T.FLASH_END / db[s.pulseKey]
     end
-    local byStyle = s.styleTempo and s.styleTempo[db[s.styleKey]]
-    return byStyle or s.tempo or 1
+    return s.tempo or 1
 end
 
 local function busyOf(s, now)
@@ -237,7 +230,7 @@ local function step(dt)
                 if s.Draw then
                     s:Draw(I, F, age, clock, P, Bd, W, sdt)
                 end
-                fx.drawParticles(s, I, sdt, s.styleKey and db[s.styleKey])
+                fx.drawParticles(s, I, sdt)
             else
                 for _, t in ipairs(s.own) do
                     t:Hide()
@@ -554,12 +547,6 @@ local function sanitise(d)
     if not STYLES[d.style] then
         d.style = "both"
     end
-    if not FROST_STYLES[d.frostStyle] then
-        d.frostStyle = "ice"
-    end
-    if not SHADOW_STYLES[d.shadowStyle] then
-        d.shadowStyle = "corruption"
-    end
     if not FRAME_LOOKS[d.frameLook] then
         d.frameLook = "auto"
     end
@@ -745,15 +732,6 @@ SlashCmdList.DYNAMICDAMAGE = function(msg)
                 "/dd test <physical|holy|fire|nature|frost|shadow|arcane|all|mix> [big|burst], "
                     .. "/dd test frost bolt|slash"
             )
-        end
-    elseif cmd == "shadowstyle" and SHADOW_STYLES[arg] then -- unlisted: the hidden looks, kept for later
-        db.shadowStyle = arg
-        say("shadow look: " .. arg)
-    elseif cmd == "froststyle" and FROST_STYLES[arg] then
-        db.frostStyle = arg
-        say("frost look: " .. arg)
-        if ns.RefreshOptions then
-            ns.RefreshOptions()
         end
     elseif cmd == "geo" then -- which frame look and what was measured, to check the fit
         safeResolve()

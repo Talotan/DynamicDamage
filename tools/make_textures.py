@@ -316,64 +316,6 @@ def shard():
     save(down(img, w, h), "dd-shard.tga")
 
 
-def tentacle():
-    """A fat, ridged void tentacle with ivory hooked claws. 128x256, drawn at 1:2.
-    Base at the bottom; the game shows the tip end first, so the upper half stays thick."""
-    w, h = 128, 256
-    img, d = canvas(w, h)
-    n = 140
-    pts, rad = [], []
-    for i in range(n):
-        t = i / (n - 1)
-        x = w / 2 + 14 * math.sin(t * math.pi * 1.2) - 10 * t
-        y = h - 6 - t * (h - 30)
-        pts.append((x, y))
-        rad.append(5 + 20 * (1 - t) ** 0.6)
-    tx, ty = pts[-1]
-    for i in range(1, 22):  # the curl at the tip
-        a = i / 21 * math.pi * 1.3
-        pts.append((tx - 9 + 9 * math.cos(a), ty - 9 * math.sin(a) * 0.9))
-        rad.append(max(1.5, 5 * (1 - i / 24)))
-    outline, rim, body, seg = (14, 3, 24, 255), (150, 90, 225, 255), (44, 12, 72, 255), (25, 5, 45, 255)
-    claws = [(i, 1 if (i // 22) % 2 else -1) for i in range(10, n - 20, 22)]
-
-    def claw(i, side, fill, grow):
-        # a curved hook leaning toward the tip: a fan of points bending from sideways to upward
-        x, y = pts[i]
-        r = rad[i]
-        L = r * 1.5 + 9 + grow
-        bx = x + side * r * 0.85
-        base_w = r * 0.5 + 2.5 + grow * 0.5
-        outer, inner = [], []
-        for k in range(9):
-            u = k / 8
-            ang = 0.1 + 0.9 * u * u  # leaves sideways, hooks up toward the tip
-            px = bx + side * L * u * math.cos(ang)
-            py = y - L * u * math.sin(ang)
-            half = base_w * (1 - u) ** 1.2
-            outer.append((px, py - half))
-            inner.append((px, py + half))
-        poly = outer + inner[::-1]
-        d.polygon([(px * SS, py * SS) for px, py in poly], fill=fill)
-
-    for i, side in claws:
-        claw(i, side, outline, 1.5)
-    for (x, y), r in zip(pts, rad):
-        d.ellipse([(x - r - 1.5) * SS, (y - r - 1.5) * SS, (x + r + 1.5) * SS, (y + r + 1.5) * SS], fill=outline)
-    for (x, y), r in zip(pts, rad):
-        d.ellipse([(x - r + 1.8) * SS, (y - r) * SS, (x + r) * SS, (y + r) * SS], fill=rim)
-    for (x, y), r in zip(pts, rad):
-        d.ellipse([(x - r) * SS, (y - r) * SS, (x + r - 2.4) * SS, (y + r) * SS], fill=body)
-    for i in range(6, n, 9):  # ridges across the body
-        x, y = pts[i]
-        r = rad[i]
-        d.arc([(x - r * 0.9) * SS, (y - r * 0.5) * SS, (x + r * 0.7) * SS, (y + r * 0.5) * SS], 200, 340,
-              fill=seg, width=int(2 * SS))
-    for i, side in claws:
-        claw(i, side, (220, 205, 170, 255), 0)
-    save(down(img, w, h), "dd-tentacle.tga")
-
-
 def rays():
     rnd = random.Random(31)
     n = 256
@@ -410,66 +352,7 @@ def lance():
     save(rgba(a), "dd-lance.tga")
 
 
-# Frost Ice: the portrait freezes over, cracks, shatters --------------------------------------------------------
-
-
-def ice_disc():
-    """Frosted ice over the whole portrait (masked round in game): matte and rough, not glassy. Grainy frost patches,
-    thicker toward the rim, no glare. The level badge's corner stays clear. BLEND, colour baked."""
-    rnd = random.Random(41)
-    n = 128
-    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32)
-    r = np.hypot(xs - (n - 1) / 2, ys - (n - 1) / 2) / (n / 2)
-    patches = periodic_noise(n, n, rnd, 4, 3)
-    fine = periodic_noise(n, n, rnd, 3, 16)
-    grain = np.asarray(Image.fromarray((np.array([[rnd.random() for _ in range(n)] for _ in range(n)]) * 255)
-                                       .astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.7)), np.float32) / 255
-    a = 0.2 + 0.42 * smooth(0.5, 1.0, r) + 0.28 * smooth(0.45, 0.8, patches) + 0.18 * fine + 0.14 * (grain - 0.5)
-    white = np.clip(0.2 + 0.45 * smooth(0.55, 1.0, r) + 0.35 * smooth(0.5, 0.85, patches) * fine, 0, 1)[..., None]
-    col = np.array((0.58, 0.76, 0.94)) * (1 - white) + np.array((0.88, 0.95, 1.0)) * white
-    save(rgba(np.clip(a, 0, 0.88) * (r < 1.02) * badge_clear(n, INNER), col), "dd-icedisc.tga")
-
-
-def ice_crack():
-    """Cracks across the frozen portrait: a spider web from an impact point up and right of centre. White lines
-    with a dark navy edge so they read on the pale ice and on the face. BLEND."""
-    rnd = random.Random(43)
-    n = 128
-    img, d = canvas(n, n)
-    cx, cy = 74.0, 46.0
-    lines = []
-    for k in range(8):
-        ang = k / 8 * 2 * math.pi + rnd.uniform(-0.25, 0.25)
-        x, y, pts = cx, cy, [(cx, cy)]
-        for _ in range(9):
-            ang += rnd.uniform(-0.35, 0.35)
-            step = rnd.uniform(8, 13)
-            x, y = x + math.cos(ang) * step, y + math.sin(ang) * step
-            pts.append((x, y))
-        lines.append((pts, 2.0))
-        j = rnd.randint(2, 4)  # a branch
-        bx, by = pts[j]
-        bang = ang + rnd.choice([-1, 1]) * rnd.uniform(0.6, 1.0)
-        bpts = [(bx, by)]
-        for _ in range(4):
-            bang += rnd.uniform(-0.3, 0.3)
-            bx, by = bx + math.cos(bang) * 9, by + math.sin(bang) * 9
-            bpts.append((bx, by))
-        lines.append((bpts, 1.4))
-    for ring in (16, 33):  # web rings, broken
-        pts = []
-        for i in range(25):
-            t = i / 24 * 2 * math.pi
-            rr = ring * rnd.uniform(0.85, 1.15)
-            pts.append((cx + rr * math.cos(t), cy + rr * math.sin(t)))
-        for i in range(0, 24, 3):
-            lines.append((pts[i:i + 2], 1.2))
-    for pts, wdt in lines:
-        d.line([(x * SS, y * SS) for x, y in pts], fill=(18, 40, 80, 255), width=int((wdt + 1.6) * SS), joint="curve")
-    for pts, wdt in lines:
-        d.line([(x * SS, y * SS) for x, y in pts], fill=(255, 255, 255, 255), width=int(wdt * SS), joint="curve")
-    d.ellipse([(cx - 4) * SS, (cy - 4) * SS, (cx + 4) * SS, (cy + 4) * SS], fill=(255, 255, 255, 255))
-    save(down(img, n, n), "dd-icecrack.tga")
+# Frost: rime creeping in from the bar's edges ----------------------------------------------------------------------
 
 
 RIME_FRAMES = 8
@@ -511,76 +394,6 @@ def rime_frames():
         tk = np.asarray(down(img, w, h), np.float32)[..., 3] / 255
         rows.append(np.maximum(base, tk * 0.95))
     save(rgba(np.concatenate(rows, 0), (0.9, 0.96, 1.0)), "dd-rime.tga")
-
-
-# Shadow: tendrils wrapping the portrait ------------------------------------------------------------------------
-
-
-def grip():
-    """Three void tendrils gripping the portrait (drawn at GRIP = 1.6P in Schools.lua; R puts the band on the
-    border). Each reaches in from outside, winds clockwise for ~75 deg with a gap before the next, then hooks in
-    across the border onto the face and ends in a small ivory claw. Screen angles 100-200 deg stay empty: the level
-    badge and the PvP icon live there. BLEND, colour baked."""
-    n = 256
-    img, d = canvas(n, n)
-    c, R = n / 2, 0.33 * n
-    inner = 0.45 / 1.6 * n  # the tips dig in to 0.45P from the centre
-    outline, rim, body, band = (6, 0, 12, 255), (175, 115, 250, 255), (44, 11, 76, 255), (24, 4, 42, 255)
-    claw_col = (235, 225, 200, 255)
-    shadow = Image.new("L", (n * SS, n * SS), 0)
-    sd = ImageDraw.Draw(shadow)
-    chains = []
-    for a0, span in [(205, 75), (297, 75), (25, 75)]:  # start angle (deg, clockwise on screen), span
-        pts, rad = [], []
-        steps = 64
-        for i in range(steps):
-            t = i / (steps - 1)
-            ang = math.radians(a0 + span * t)
-            reach = max(0.0, 1 - t / 0.2)  # the first stretch comes in from outside
-            dig = smooth(0.7, 1.0, t)  # the last stretch hooks in across the border
-            r = R + 3 + 16 * reach ** 1.5 + 1.5 * math.sin(t * 8) - (R + 3 - inner) * dig
-            pts.append((c + r * math.cos(ang), c + r * math.sin(ang)))
-            rad.append(1.5 + 10 * (1 - t) ** 0.8)
-        chains.append((pts, rad))
-        for (x, y), r in zip(pts, rad):
-            sd.ellipse([(x - r - 4) * SS, (y - r - 4) * SS, (x + r + 4) * SS, (y + r + 4) * SS], fill=140)
-    shadow = shadow.filter(ImageFilter.GaussianBlur(3 * SS))
-    img.paste((14, 0, 26, 255), mask=shadow)
-    for pts, rad in chains:
-        for (x, y), r in zip(pts, rad):
-            d.ellipse([(x - r - 1.6) * SS, (y - r - 1.6) * SS, (x + r + 1.6) * SS, (y + r + 1.6) * SS], fill=outline)
-        for (x, y), r in zip(pts, rad):  # rim light on the outer side, offset enough to survive downscaling
-            ox, oy = (x - c) / R, (y - c) / R
-            d.ellipse([(x - r + ox * 3) * SS, (y - r + oy * 3) * SS, (x + r + ox * 3) * SS, (y + r + oy * 3) * SS],
-                      fill=rim)
-        for (x, y), r in zip(pts, rad):
-            ox, oy = (x - c) / R, (y - c) / R
-            d.ellipse([(x - r * 0.9 - ox * 0.5) * SS, (y - r * 0.9 - oy * 0.5) * SS, (x + r * 0.9 - ox * 2) * SS,
-                       (y + r * 0.9 - oy * 2) * SS], fill=body)
-        for i in (10, 22, 34, 44):  # darker bands: segmented, alive
-            x, y = pts[i]
-            x2, y2 = pts[i + 1]
-            ang = math.atan2(y2 - y, x2 - x) + math.pi / 2
-            r = rad[i] * 0.85
-            d.line([((x - math.cos(ang) * r) * SS, (y - math.sin(ang) * r) * SS),
-                    ((x + math.cos(ang) * r) * SS, (y + math.sin(ang) * r) * SS)], fill=band, width=int(2.2 * SS))
-        # the claw: a small ivory hook continuing the tip's direction
-        (x1, y1), (x2, y2) = pts[-2], pts[-1]
-        ang = math.atan2(y2 - y1, x2 - x1)
-        L = 0.06 * 160  # ~0.06P at 1.6P per 256 px
-        tip = (x2 + math.cos(ang + 0.5) * L, y2 + math.sin(ang + 0.5) * L)
-        base_a = (x2 + math.cos(ang + math.pi / 2) * 2.4, y2 + math.sin(ang + math.pi / 2) * 2.4)
-        base_b = (x2 - math.cos(ang + math.pi / 2) * 2.4, y2 - math.sin(ang + math.pi / 2) * 2.4)
-        d.polygon([(u * SS, v * SS) for u, v in (base_a, tip, base_b)], fill=outline)
-        shrink = [(x2 + (u - x2) * 0.7, y2 + (v - y2) * 0.7) for u, v in (base_a, tip, base_b)]
-        d.polygon([(u * SS, v * SS) for u, v in shrink], fill=claw_col)
-    out = np.asarray(down(img, n, n), np.float32) / 255
-    ys, xs = np.mgrid[0:n, 0:n].astype(np.float32)
-    out[..., 3] *= smooth(0.5, 0.43, np.hypot(xs - c, ys - c) / n)  # the bases fade in from behind the frame
-    save(Image.fromarray((out * 255 + 0.5).astype(np.uint8), "RGBA"), "dd-grip.tga")
-
-
-# Arcane: a missile that strikes the portrait -------------------------------------------------------------------
 
 
 def bolt():
@@ -1139,8 +952,8 @@ def nova():
     save(base, "dd-nova.tga")
 
 
-ALL = (halo, shade, vine, rot, smoke, drip, shard, tentacle, rays, lance, ice_disc, ice_crack, rime_frames,
-       grip, bolt, slash, cut, swish, veins, magma, frost, swirl, bar_hole, badge_hole, square_mask, soft_dot, vignette, ring,
+ALL = (halo, shade, vine, rot, smoke, drip, shard, rays, lance, rime_frames,
+       bolt, slash, cut, swish, veins, magma, frost, swirl, bar_hole, badge_hole, square_mask, soft_dot, vignette, ring,
        sparkle, flame, bar_tick, bar_blink, crust, embers, ice_bolt, nova)
 
 if __name__ == "__main__":
