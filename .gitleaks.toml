@@ -2,3 +2,8 @@ title = "DynamicDamage"
 
 [extend]
 useDefault = true
+
+# kit.json holds sha256 hashes of vendored files; generic-api-key mistakes them for keys (e.g. next to "secret.lua").
+[allowlist]
+description = "forever-kit manifest hashes"
+paths = ['''^kit\.json$''']

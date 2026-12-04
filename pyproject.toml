@@ -1,6 +1,6 @@
 [project]
 name = "dynamicdamage"
-version = "0.15.0"
+version = "0.0.0" # the addon's version lives only in its .toc
 description = "Dev tooling for the Dynamic Damage WoW addon (tests, textures, previews; the addon itself is Lua)"
 requires-python = ">=3.12"
 dependencies = []

@@ -2,11 +2,34 @@
 ## Title: Dynamic Damage
 ## Notes: Shows better visual feedback on your player frame for damage you received, styled to match its school.
 ## Author: Talotan
+## X-License: GPL-3.0-or-later
 ## Version: 0.15.0
+## Category: Combat
 ## IconTexture: Interface\Icons\Spell_Nature_ElementalPrecision_1
 ## AddonCompartmentFunc: DynamicDamage_OnAddonCompartmentClick
+## AddonCompartmentFuncOnEnter: DynamicDamage_OnAddonCompartmentEnter
+## AddonCompartmentFuncOnLeave: DynamicDamage_OnAddonCompartmentLeave
 ## SavedVariables: DynamicDamageDB
 ## OptionalDeps: EasyFrames, EllesmereUI, EllesmereUIUnitFrames, FlareUI, DaylightUI, DaylightUI_UnitFrames, EnhanceQoL, EnhanceQoLUnitFrames
+
+Libs\LibStub\LibStub.lua
+Libs\CallbackHandler-1.0\CallbackHandler-1.0.lua
+Libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+Libs\LibDBIcon-1.0\LibDBIcon-1.0.lua
+
+Kit\Templates.xml
+Kit\Kit.lua
+Kit\Safe.lua
+Kit\Log.lua
+Kit\Secret.lua
+Kit\Events.lua
+Kit\Driver.lua
+Kit\DB.lua
+Kit\Slash.lua
+Kit\Window.lua
+Kit\Status.lua
+Kit\UI.lua
+Kit\Minimap.lua
 
 Templates.xml
 logic/Place.lua

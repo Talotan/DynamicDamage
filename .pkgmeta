@@ -1,15 +1,24 @@
 package-as: DynamicDamage
 
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
 ignore:
   - tests
   - tools
-  - dev
   - docs
+  - dev
   - dist
-  - .github
+  - CLAUDE.md
   - pyproject.toml
   - uv.lock
+  - stylua.toml
+  - kit.json
+  - .github
+  - .luacheck
   - .luacheckrc
   - .luarc.json
-  - stylua.toml
+  - .styluaignore
   - .gitleaks.toml
+  - .public

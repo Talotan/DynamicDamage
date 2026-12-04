@@ -5,3 +5,4 @@ __pycache__/
 dev/preview_out/
 dist/
 dev/scene-art/
+tools/bin/

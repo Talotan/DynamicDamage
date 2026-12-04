@@ -1,0 +1,18 @@
+<Ui xmlns="http://www.blizzard.com/wow/ui/">
+    <!-- forever-kit: Templates.xml. Vendored by kit.py sync; edit it in the kit repo.
+         XML template names are global across every addon, so a kit template's name carries a number: change the
+         template, bump the number (old and new can then coexist between addons on different kit versions).
+
+         DropdownWithSteppersTemplate's OnLoad needs a child with parentKey "Dropdown" to exist already, so the stock
+         template can't be created on its own. This adds the child (a WowStyle2 dropdown, the one the game's
+         Settings panel puts between its arrows); UI.lua sizes it and sets up the menu. -->
+    <Frame name="ForeverKitDropdownWithSteppers1Template" inherits="DropdownWithSteppersTemplate" virtual="true">
+        <Frames>
+            <DropdownButton parentKey="Dropdown" inherits="WowStyle2DropdownTemplate">
+                <Anchors>
+                    <Anchor point="CENTER"/>
+                </Anchors>
+            </DropdownButton>
+        </Frames>
+    </Frame>
+</Ui>
