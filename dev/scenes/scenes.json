@@ -1,0 +1,58 @@
+{
+  "_about": [
+    "High-resolution preview scenes: in-game cutouts (2560x1440, UI scale 0.667, so 1.25 px per UIParent unit) of",
+    "the player frame of each supported look, with the frame's parts as the in-game probe measured them (30 Nov",
+    "2026). dev/make_scenes.py crops each cutout into <name>.png and writes the canvas origin into <name>.json.",
+    "origin: the frame's top left in the cutout, px. parts: [x, y, w, h] in UIParent units from the frame's top",
+    "left, y down (as /dd probe prints them)."
+  ],
+  "px": 1.25,
+  "scenes": {
+    "blizzard-hd": {
+      "cutout": "blizz_cutout.png", "origin": [129, 93], "frame": [232, 100],
+      "parts": {"portrait": [24, 19, 60, 60], "health": [87, 43, 124, 20], "box": [87, 46, 124, 15],
+                "power": [87, 61, 124, 10], "badge": [13.5, 54.7, 38, 38]}
+    },
+    "easyframes-hd": {
+      "cutout": "ef-dark_cutout.png", "origin": [129, 90], "frame": [232, 100],
+      "parts": {"portrait": [24, 19, 60, 60], "health": [85, 30, 124, 24], "power": [83, 55.4, 128, 10],
+                "blizzHealth": [87, 43, 124, 20], "blizzPower": [87, 61, 124, 10]}
+    },
+    "ellesmere": {
+      "look": "eui",
+      "cutout": "ellesmere_default_cutout.png", "origin": [106, 65], "frame": [232.8, 52],
+      "parts": {"portrait": [0, 0, 51.2, 52], "health": [51.2, 0, 181.4, 45.6], "power": [51.2, 45.6, 181.4, 5.6]}
+    },
+    "ellesmere-blizzard": {
+      "look": "blizzard",
+      "cutout": "ellesmere_blizzstyle_cutout.png", "origin": [106, 33], "frame": [232, 100],
+      "parts": {"portrait": [24, 19, 60, 60], "health": [85, 40, 124, 20], "power": [85, 61, 124, 10]}
+    },
+    "ellesmere-classic": {
+      "look": "classic",
+      "cutout": "ellesmere_classic_cutout.png", "origin": [111, 46], "frame": [232, 100],
+      "parts": {"portrait": [24, 16, 64, 64], "health": [90, 45, 119, 12], "power": [90, 56, 119, 12]}
+    },
+    "flareui": {
+      "look": "flareui",
+      "cutout": "flareui_cutout.png", "origin": [163, 158], "frame": [200, 60],
+      "parts": {"portrait": [-58.5, -6, 72, 72], "ring": [-61.3, -12.3, 80, 80], "health": [4, 4, 192, 37],
+                "power": [4, 41, 192, 15]}
+    },
+    "flareui-modern": {
+      "look": "addon",
+      "cutout": "flareui-modern_cutout.png", "origin": [120, 170], "frame": [240, 60],
+      "parts": {"health": [4, 4, 232, 37], "power": [4, 41, 232, 15]}
+    },
+    "daylight": {
+      "cutout": "daylightui-cutout.png", "origin": [270, 209], "frame": [187.2, 43.2],
+      "parts": {"portrait": [-48.5, -14.9, 73, 73], "icon": [-41.2, -7.6, 58.4, 58.4],
+                "ring": [-62.2, -28.6, 100.3, 100.3], "health": [21.2, 6.4, 159.6, 17.6],
+                "power": [21.2, 25.6, 159.6, 11.2]}
+    },
+    "enhanceqol": {
+      "cutout": "enhanceqol_cutout.png", "origin": [195, 106], "frame": [221.6, 41.6],
+      "parts": {"health": [1.2, 0.8, 220, 24], "power": [1.2, 24.8, 220, 16]}
+    }
+  }
+}

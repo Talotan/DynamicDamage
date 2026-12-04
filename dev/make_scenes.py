@@ -1,10 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Build the high-resolution preview scenes from in-game cutouts (dev/scene/hires/scenes.json says which).
+"""Build the high-resolution preview scenes from in-game cutouts (dev/scenes/scenes.json says which).
 
     uv run python -I dev/make_scenes.py <folder with the cutouts> [--check <dir>]
 
 For each scene: crops the player frame (with room round it for effects) out of its cutout into
-dev/scene/hires/<name>.png (RGBA: the alpha is the art mask) and writes <name>.json (canvas size, the frame's origin
+<art>/hires/<name>.png (RGBA: the alpha is the art mask; <art> = DD_SCENE_ART or dev/scene-art, never in the repo)
+and writes dev/scenes/<name>.json (canvas size, the frame's origin
 on the canvas, the crop shown in sheets). --check also writes <name>_check.png: the probe's part rects drawn over
 the art, to check the origin by eye."""
 
@@ -15,7 +16,8 @@ import os
 from PIL import Image, ImageDraw
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-HIRES = os.path.join(HERE, "scene", "hires")
+META = os.path.join(HERE, "scenes")
+HIRES = os.path.join(os.environ.get("DD_SCENE_ART") or os.path.join(HERE, "scene-art"), "hires")
 PAD = 120  # canvas room round the frame's art, px
 SHOW = 75  # sheet crop: room round the art, px
 COLOURS = {
@@ -34,7 +36,7 @@ def main():
     ap.add_argument("cutouts")
     ap.add_argument("--check", help="also write overlay checks here")
     args = ap.parse_args()
-    spec = json.load(open(os.path.join(HIRES, "scenes.json"), encoding="utf-8"))
+    spec = json.load(open(os.path.join(META, "scenes.json"), encoding="utf-8"))
     px = spec["px"]
     for name, sc in spec["scenes"].items():
         im = Image.open(os.path.join(args.cutouts, sc["cutout"])).convert("RGBA")
@@ -64,7 +66,7 @@ def main():
         }
         if "look" in sc:  # the suite's own style name, what its style API answers (K.look in the builders)
             meta["look"] = sc["look"]
-        json.dump(meta, open(os.path.join(HIRES, f"{name}.json"), "w", encoding="utf-8"), indent=1)
+        json.dump(meta, open(os.path.join(META, f"{name}.json"), "w", encoding="utf-8"), indent=1)
         print(f"{name}: canvas {canvas.width}x{canvas.height}, origin {meta['origin']}")
         if args.check:
             os.makedirs(args.check, exist_ok=True)

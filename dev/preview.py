@@ -28,10 +28,24 @@ from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ADDON_DIR_DEFAULT = os.path.dirname(HERE)
-SCENE_DIR = os.path.join(HERE, "scene")
+# Scene metadata (our measurements) is tracked in dev/scenes. The scene art (screenshots and cutouts of the client's
+# and other addons' frames) is not ours to publish, so it lives outside the repo: DD_SCENE_ART, else dev/scene-art
+# (untracked; a link to a private copy). Without it, every scene renders on a plain canvas of the same size.
+SCENE_DIR = os.environ.get("DD_SCENE_ART") or os.path.join(HERE, "scene-art")
 STUB = os.path.join(HERE, "preview_stub.lua")
 SCENE_LUA = os.path.join(HERE, "preview_scenes.lua")
 HIRES_DIR = os.path.join(SCENE_DIR, "hires")
+META_DIR = os.path.join(HERE, "scenes")
+STILL_SIZE = (560, 280)  # the old stills (blizzard, easyframes), w x h
+_warned = []
+
+
+def _no_art(path, w, h):
+    """The scene art isn't here: a plain dark canvas, no frame art (mask 0)."""
+    if not _warned:
+        _warned.append(path)
+        print(f"  note: no scene art ({path}); rendering on a plain canvas", file=sys.stderr)
+    return np.full((h, w, 3), 0.2, np.float32), np.zeros((h, w), np.float32)
 
 SCHOOLS = ["physical", "holy", "fire", "nature", "frost", "shadow", "arcane"]
 STRATA = {n: i for i, n in enumerate("BACKGROUND LOW MEDIUM HIGH DIALOG FULLSCREEN FULLSCREEN_DIALOG TOOLTIP".split())}
@@ -127,7 +141,7 @@ for _name in HIRES:
 
 
 def hires_meta(frame):
-    with open(os.path.join(HIRES_DIR, f"{frame}.json"), encoding="utf-8") as fh:
+    with open(os.path.join(META_DIR, f"{frame}.json"), encoding="utf-8") as fh:
         return json.load(fh)
 
 
@@ -160,9 +174,15 @@ def empty_bar(wood, mask, health, frame="easyframes"):
 def load_scene(frame="easyframes"):
     sc = SCENES[frame]
     if "hires" in sc:
-        rgba = np.asarray(Image.open(os.path.join(HIRES_DIR, f"{frame}.png")).convert("RGBA"), dtype=np.float32) / 255
+        path = os.path.join(HIRES_DIR, f"{frame}.png")
+        if not os.path.exists(path):
+            meta = hires_meta(frame)
+            return _no_art(path, meta["W"], meta["H"])
+        rgba = np.asarray(Image.open(path).convert("RGBA"), dtype=np.float32) / 255
         return np.ascontiguousarray(rgba[..., :3]), np.ascontiguousarray(rgba[..., 3])
     wood_path = os.path.join(SCENE_DIR, sc["still"])
+    if not os.path.exists(wood_path):
+        return _no_art(wood_path, *STILL_SIZE)
     wood = np.asarray(Image.open(wood_path).convert("RGB"), dtype=np.float32) / 255
     mask = build_art_mask_blizzard(wood) if frame == "blizzard" else build_art_mask(wood)
     mpath = os.path.join(SCENE_DIR, sc["mask"])
