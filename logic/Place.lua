@@ -8,8 +8,12 @@ ns.place = place
 local SIDES = { "left", "above", "below", "right" } -- in the order they're tried
 
 local function clamp(v, lo, hi)
-    if v > hi then v = hi end
-    if v < lo then v = lo end
+    if v > hi then
+        v = hi
+    end
+    if v < lo then
+        v = lo
+    end
     return v
 end
 
@@ -36,10 +40,14 @@ function place.beside(screen, art, gap, w, h, margin, avoid)
     for _, side in ipairs(SIDES) do
         local p = at[side]
         if p.x >= loX and p.x <= hiX and p.y >= loY and p.y <= hiY then
-            if not overlaps(p.x, p.y, w, h, avoid) then return p.x, p.y, side end
+            if not overlaps(p.x, p.y, w, h, avoid) then
+                return p.x, p.y, side
+            end
             covering = covering or side
         end
     end
-    if covering then return at[covering].x, at[covering].y, covering end
+    if covering then
+        return at[covering].x, at[covering].y, covering
+    end
     return clamp(at.below.x, loX, hiX), clamp(at.below.y, loY, hiY), "clamped"
 end

@@ -1,8 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- preview_scenes.lua: the player frames of the high-resolution preview scenes (dev/scene/hires), loaded after
+-- preview_scenes.lua: the player frames of the high-resolution preview scenes (dev/scenes), loaded after
 -- preview_stub.lua. Each builder makes the frames one look has in game, at the rects the in-game probe measured
 -- (30 Nov 2026), so the addon finds and measures them as it would there. Nothing here is drawn: the art is the
--- scene's image. Scenes and parts: dev/scene/hires/scenes.json.
+-- scene's image. Scenes and parts: dev/scenes/scenes.json.
 
 local PV = PV
 PV.BUILD = {}
@@ -26,15 +26,21 @@ function PV.kit(opts)
     -- a frame at a part. The look's main frame gets the scene's scale (Edit Mode's size)
     function K.frame(kind, name, parent, part, main)
         local f = PV.newFrame(kind, name, parent, true)
-        if main then f._r.scale = K.scale end
-        if part then K.fix(f, part) end
+        if main then
+            f._r.scale = K.scale
+        end
+        if part then
+            K.fix(f, part)
+        end
         return f
     end
 
     function K.texture(parent, part, layer)
         local t = PV.newTexture("Texture", nil, parent, layer or "ARTWORK")
         t._r.strict = true
-        if part then K.fix(t, part) end
+        if part then
+            K.fix(t, part)
+        end
         return t
     end
 
@@ -47,8 +53,12 @@ function PV.kit(opts)
         fill:SetPoint("BOTTOM" .. side, b, "BOTTOM" .. side, 0, 0)
         -- own units: scaled with the frame, the same share of the bar on screen
         fill:SetWidth(K.parts[part][3] * PV.health / b:GetEffectiveScale() * UIParent._r.scale)
-        b.GetStatusBarTexture = function() return fill end
-        b.GetReverseFill = function() return reverse and true or false end
+        b.GetStatusBarTexture = function()
+            return fill
+        end
+        b.GetReverseFill = function()
+            return reverse and true or false
+        end
         return b, fill
     end
     return K
@@ -67,12 +77,18 @@ function PV.BUILD.blizzard(K)
     local hb, fill = K.bar("PlayerFrameHealthBar", f, "health")
     hb._r.level = 3
     PV.healthBar, PV.fill = hb, fill
-    PlayerFrame_GetHealthBar = function() return hb end
+    PlayerFrame_GetHealthBar = function()
+        return hb
+    end
     local mana = K.bar("PlayerFrameManaBar", f, "power")
     mana._r.level = 3
-    PlayerFrame_GetManaBar = function() return mana end
+    PlayerFrame_GetManaBar = function()
+        return mana
+    end
     local box = K.frame("Frame", nil, f, "box")
-    PlayerFrame_GetHealthBarContainer = function() return box end
+    PlayerFrame_GetHealthBarContainer = function()
+        return box
+    end
     local badge = K.texture(f, "badge")
     f.PlayerFrameContent = { PlayerFrameContentMain = { LevelBackgroundCircle = badge } }
 end
@@ -81,9 +97,13 @@ end
 function PV.BUILD.easyframes(K)
     local f = blizzardBase(K)
     local hb = K.bar("PlayerFrameHealthBar", f, "blizzHealth")
-    PlayerFrame_GetHealthBar = function() return hb end
+    PlayerFrame_GetHealthBar = function()
+        return hb
+    end
     local mana = K.bar("PlayerFrameManaBar", f, "blizzPower")
-    PlayerFrame_GetManaBar = function() return mana end
+    PlayerFrame_GetManaBar = function()
+        return mana
+    end
     PlayerFrame_GetHealthBarContainer = nil
     local efHealth, fill = K.bar(nil, f, "health")
     efHealth._r.level = 3
@@ -106,9 +126,13 @@ local function parkedPlayerFrame(K)
     K.parts.pfPortrait, K.parts.pfHealth, K.parts.pfMana = { 24, 19, 60, 60 }, { 87, 43, 124, 20 }, { 87, 61, 124, 10 }
     f.portrait = K.texture(f, "pfPortrait")
     local hb = K.bar("PlayerFrameHealthBar", f, "pfHealth")
-    PlayerFrame_GetHealthBar = function() return hb end
+    PlayerFrame_GetHealthBar = function()
+        return hb
+    end
     local mana = K.bar("PlayerFrameManaBar", f, "pfMana")
-    PlayerFrame_GetManaBar = function() return mana end
+    PlayerFrame_GetManaBar = function()
+        return mana
+    end
     f._r.shown = K.late and true or false
     return f
 end
@@ -137,7 +161,15 @@ end
 
 -- EllesmereUI: Portrait is a texture with a backdrop frame (the portrait off hides only the backdrop)
 function PV.BUILD.ellesmere(K)
-    EllesmereUI = { _ModuleNS = { EllesmereUIUnitFrames = { UF_Style = function() return K.look end } } }
+    EllesmereUI = {
+        _ModuleNS = {
+            EllesmereUIUnitFrames = {
+                UF_Style = function()
+                    return K.look
+                end,
+            },
+        },
+    }
     local f = suiteFrame(K, "EllesmereUIUnitFrames_Player", "MEDIUM", 3)
     f.Portrait = K.texture(f, "portrait")
     f.Portrait.backdrop = K.frame("Frame", nil, f, "portrait")
@@ -147,10 +179,18 @@ end
 
 -- FlareUI: a ring portrait frame and its ring, none of either in the modern ("addon") style
 function PV.BUILD.flareui(K)
-    FlareUI = { UFRing = { Style = function() return K.look end } }
+    FlareUI = { UFRing = {
+        Style = function()
+            return K.look
+        end,
+    } }
     local f = suiteFrame(K, "FlareUI_UF_Player", "LOW", 190)
-    if K.parts.portrait then f.Portrait = K.frame("Frame", nil, f, "portrait") end
-    if K.parts.ring then f.RingFrame = K.frame("Frame", nil, f, "ring") end
+    if K.parts.portrait then
+        f.Portrait = K.frame("Frame", nil, f, "portrait")
+    end
+    if K.parts.ring then
+        f.RingFrame = K.frame("Frame", nil, f, "ring")
+    end
     f.Health = healthBar(K, f, nil)
     f.Power = K.bar(nil, f, "power")
 end

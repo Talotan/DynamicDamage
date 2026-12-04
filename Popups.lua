@@ -10,7 +10,9 @@ local W = 280
 local picker, runner -- built on first use
 
 local function sound(kit)
-    if PlaySound and SOUNDKIT and SOUNDKIT[kit] then pcall(PlaySound, SOUNDKIT[kit]) end
+    if PlaySound and SOUNDKIT and SOUNDKIT[kit] then
+        pcall(PlaySound, SOUNDKIT[kit])
+    end
 end
 
 local function text(f, font, y, str)
@@ -18,7 +20,9 @@ local function text(f, font, y, str)
     fs:SetPoint("TOP", f, "TOP", 0, y)
     fs:SetWidth(W - 28)
     fs:SetJustifyH("CENTER")
-    if str then fs:SetText(str) end
+    if str then
+        fs:SetText(str)
+    end
     return fs
 end
 
@@ -27,7 +31,9 @@ local function button(f, str, w, point, x, y, onClick)
     b:SetSize(w, 22)
     b:SetPoint(point, f, point, x, y)
     b:SetText(str)
-    b:SetScript("OnClick", function() pcall(onClick) end)
+    b:SetScript("OnClick", function()
+        pcall(onClick)
+    end)
     return b
 end
 
@@ -54,7 +60,9 @@ end
 -- /dd pick ------------------------------------------------------------------------------------------------------
 
 local function refreshPicker(status)
-    if not (picker and ns.db) then return end
+    if not (picker and ns.db) then
+        return
+    end
     picker.attached:SetText("Attached to |cffffd100" .. tostring(ns.db.frame) .. "|r")
     picker.status:SetText(status or "")
 end
@@ -63,14 +71,20 @@ local function buildPicker()
     picker = panel("DynamicDamagePicker", 150)
     text(picker, "GameFontNormal", -12, "Dynamic Damage: player frame")
     picker.attached = text(picker, "GameFontHighlight", -34)
-    text(picker, "GameFontHighlightSmall", -54,
-        "Hover another unit frame and type /dd pick again.\nA macro makes it one key.")
+    text(
+        picker,
+        "GameFontHighlightSmall",
+        -54,
+        "Hover another unit frame and type /dd pick again.\nA macro makes it one key."
+    )
     picker.status = text(picker, "GameFontDisableSmall", -86)
     button(picker, "Reset", 110, "BOTTOMLEFT", 18, 12, function()
         ns.SetFrame("PlayerFrame")
         refreshPicker("Back on the default player frame.")
     end)
-    button(picker, "Close", 110, "BOTTOMRIGHT", -18, 12, function() picker:Hide() end)
+    button(picker, "Close", 110, "BOTTOMRIGHT", -18, 12, function()
+        picker:Hide()
+    end)
 end
 
 -- the named frame under the mouse, if it is something that could be a unit frame
@@ -78,10 +92,16 @@ local function hovered()
     local foci = GetMouseFoci and GetMouseFoci()
     local f = foci and foci[1]
     while f do
-        if f == picker or f == runner or f == WorldFrame or f == UIParent then return end
-        if f.IsForbidden and f:IsForbidden() then return end
+        if f == picker or f == runner or f == WorldFrame or f == UIParent then
+            return
+        end
+        if f.IsForbidden and f:IsForbidden() then
+            return
+        end
         local name = f.GetName and f:GetName()
-        if name then return name end
+        if name then
+            return name
+        end
         f = f.GetParent and f:GetParent()
     end
 end
@@ -89,8 +109,12 @@ end
 -- The first /dd pick only opens the panel (the mouse may be anywhere while you type it); with the panel open,
 -- running it again over a frame attaches to that frame.
 function ns.Pick()
-    if not ns.db then return end
-    if not picker then buildPicker() end
+    if not ns.db then
+        return
+    end
+    if not picker then
+        buildPicker()
+    end
     if not picker:IsShown() then
         picker:Show()
         refreshPicker()
@@ -119,8 +143,13 @@ end
 local RUN = { TRIPLE_GAP = 0.7, REST = 0.4, LINGER = 1.4, DONE = 1.5 }
 local STEP_NAMES = { [1] = "Single hit", [3] = "Three hits in a row" }
 local NAMES = {
-    physical = "Physical", holy = "Holy", fire = "Fire", nature = "Nature",
-    frost = "Frost", shadow = "Shadow", arcane = "Arcane",
+    physical = "Physical",
+    holy = "Holy",
+    fire = "Fire",
+    nature = "Nature",
+    frost = "Frost",
+    shadow = "Shadow",
+    arcane = "Arcane",
 }
 local steps = {} -- { school, hits }
 local state = { i = 0, t = 0, len = 0, fired = 0, done = false }
@@ -144,7 +173,9 @@ end
 
 local function fire(st)
     -- frost's middle hit of three is its frostbolt, so a run shows both its looks
-    if st.school.key == "frost" and st.hits == 3 and state.fired == 1 then st.school.force = "bolt" end
+    if st.school.key == "frost" and st.hits == 3 and state.fired == 1 then
+        st.school.force = "bolt"
+    end
     ns.TestHit(st.school, 1, false)
     state.fired = state.fired + 1
 end
@@ -157,11 +188,17 @@ local SHADE_SIDE = { above = "t", below = "b", right = "r", left = "l" }
 local RUN_H = 128
 
 local function besideFrame()
-    if ns.resolve then ns.resolve() end
-    if not ns.frameSeen() then return end
+    if ns.resolve then
+        ns.resolve()
+    end
+    if not ns.frameSeen() then
+        return
+    end
     local art = ns.fx.artRect()
     local sw, sh = UIParent:GetWidth(), UIParent:GetHeight()
-    if not (art and sw and sh) then return end
+    if not (art and sw and sh) then
+        return
+    end
     local gap = {}
     for side, k in pairs(SHADE_SIDE) do
         gap[side] = math.max(side == "above" and PLACE.ABOVE or PLACE.GAP, ns.fx.SHADE[k]) * art.p
@@ -182,7 +219,9 @@ local function placeRunner()
 end
 
 local function stop()
-    if not runner then return end
+    if not runner then
+        return
+    end
     runner:SetScript("OnUpdate", nil)
     state.i, state.done = 0, false
 end
@@ -204,13 +243,19 @@ local function onUpdate(self, dt)
     local ok, err = pcall(function()
         state.t = state.t + dt
         if state.done then
-            if state.t >= state.len then self:Hide() end
+            if state.t >= state.len then
+                self:Hide()
+            end
             return
         end
         local st = steps[state.i]
-        while state.fired < st.hits and state.t >= state.fired * RUN.TRIPLE_GAP do fire(st) end
+        while state.fired < st.hits and state.t >= state.fired * RUN.TRIPLE_GAP do
+            fire(st)
+        end
         setBar(state.i - 1 + math.min(1, state.t / state.len))
-        if state.t >= state.len then advance() end
+        if state.t >= state.len then
+            advance()
+        end
     end)
     if not ok then
         ns.say("test run stopped: " .. tostring(err))
@@ -222,8 +267,12 @@ end
 local CAST = { bg = "ui-castingbar-background", fill = "ui-castingbar-filling-standard", edge = "ui-castingbar-frame" }
 
 local function atlas(name)
-    local ok, info = pcall(function() return C_Texture.GetAtlasInfo(name) end)
-    if ok and info then return name end
+    local ok, info = pcall(function()
+        return C_Texture.GetAtlasInfo(name)
+    end)
+    if ok and info then
+        return name
+    end
     ns.missing(name)
 end
 
@@ -242,7 +291,11 @@ local function progressBar(parent)
     local bg = bar:CreateTexture(nil, "BACKGROUND")
     bg:SetAllPoints(bar)
     local back, fill, edge = atlas(CAST.bg), atlas(CAST.fill), atlas(CAST.edge)
-    if back then bg:SetAtlas(back) else bg:SetColorTexture(0, 0, 0, 0.6) end
+    if back then
+        bg:SetAtlas(back)
+    else
+        bg:SetColorTexture(0, 0, 0, 0.6)
+    end
     if fill then
         bar:SetStatusBarTexture(fill)
         bar:SetStatusBarColor(1, 1, 1)
@@ -262,7 +315,11 @@ local function progressBar(parent)
         t:SetColorTexture(0.6, 0.5, 0.32, 1)
         t:SetPoint(e[1], bar, e[2], e[3], e[4])
         t:SetPoint(e[5], bar, e[6], e[7], e[8])
-        if i <= 2 then t:SetHeight(1) else t:SetWidth(1) end
+        if i <= 2 then
+            t:SetHeight(1)
+        else
+            t:SetWidth(1)
+        end
     end
     return bar
 end
@@ -275,16 +332,24 @@ local function buildRunner()
     runner.bar = progressBar(runner)
     runner.count = runner:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     runner.count:SetPoint("BOTTOMLEFT", runner, "BOTTOMLEFT", 20, 16)
-    button(runner, "Stop", 80, "BOTTOMRIGHT", -18, 10, function() runner:Hide() end)
+    button(runner, "Stop", 80, "BOTTOMRIGHT", -18, 10, function()
+        runner:Hide()
+    end)
     runner:SetScript("OnHide", function(self)
-        if not self:IsShown() then stop() end -- really closed, not just Alt+Z hiding the interface
+        if not self:IsShown() then
+            stop()
+        end -- really closed, not just Alt+Z hiding the interface
     end)
 end
 
 -- every type in turn: a single hit, then three in a row; pressing it again starts over
 function ns.RunTestAll()
-    if not (ns.db and ns.TestHit) then return end
-    if not runner then buildRunner() end
+    if not (ns.db and ns.TestHit) then
+        return
+    end
+    if not runner then
+        buildRunner()
+    end
     wipe(steps)
     for _, s in ipairs(ns.SCHOOLS) do
         steps[#steps + 1] = { school = s, hits = 1 }
@@ -304,6 +369,10 @@ end
 local combat = CreateFrame("Frame")
 combat:RegisterEvent("PLAYER_REGEN_DISABLED")
 combat:SetScript("OnEvent", function()
-    if picker then picker:Hide() end
-    if runner then runner:Hide() end
+    if picker then
+        picker:Hide()
+    end
+    if runner then
+        runner:Hide()
+    end
 end)

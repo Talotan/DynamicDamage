@@ -23,21 +23,34 @@ local geo = fx.geo -- geo.inner: the portrait's window inside its ring (P); what
 local SCHOOLS = {}
 ns.SCHOOLS = SCHOOLS
 local LANCE_TILT = 0.3 -- holy's strike comes in from the upper left
-local function school(def) SCHOOLS[#SCHOOLS + 1] = def; return def end
+local function school(def)
+    SCHOOLS[#SCHOOLS + 1] = def
+    return def
+end
 
 -- grows to 1 over `secs` while the school lingers, falls back with it
 local function grow(s, I, dt, secs)
-    if I > 0.02 then s.grown = min(1, (s.grown or 0) + dt / secs) else s.grown = 0 end
+    if I > 0.02 then
+        s.grown = min(1, (s.grown or 0) + dt / secs)
+    else
+        s.grown = 0
+    end
     return easeOut(s.grown) * min(1, I * 2.5)
 end
 
 -- a fast random flicker in [lo, 1], re-rolled every `every` seconds
 local function flicker(s, clock, lo, every)
-    if clock - (s.flickAt or 0) > every then s.flick, s.flickAt = lo + (1 - lo) * random(), clock end
+    if clock - (s.flickAt or 0) > every then
+        s.flick, s.flickAt = lo + (1 - lo) * random(), clock
+    end
     return s.flick or 1
 end
 
-local function hideAll(s, names) for _, k in ipairs(names) do s[k]:Hide() end end
+local function hideAll(s, names)
+    for _, k in ipairs(names) do
+        s[k]:Hide()
+    end
+end
 
 -- Rim strikes (shadow's veins, fire's magma, frost Ice's frost): an atlas of STRIKE_FRAMES rows, each reaching
 -- further in from the rim of the portrait's window (tools/make_textures.py). Drawn a hair over the window and
@@ -46,12 +59,18 @@ local function hideAll(s, names) for _, k in ipairs(names) do s[k]:Hide() end en
 local STRIKE_FRAMES = 8
 
 local function strikeReach(age, t)
-    if age < t.IN then return easeOut(age / t.IN) end
-    if age < t.IN + t.HOLD then return 1 end
+    if age < t.IN then
+        return easeOut(age / t.IN)
+    end
+    if age < t.IN + t.HOLD then
+        return 1
+    end
     return 1 - min(1, (age - t.IN - t.HOLD) / t.OUT)
 end
 
-local function strikeRow(t, row) t:SetTexCoord(0, 1, (row - 1) / STRIKE_FRAMES, row / STRIKE_FRAMES) end
+local function strikeRow(t, row)
+    t:SetTexCoord(0, 1, (row - 1) / STRIKE_FRAMES, row / STRIKE_FRAMES)
+end
 
 -- reach 0..1 at alpha a, crossfading two rows (A, B; BLEND, tint cr/cg/cb); `lit` (ADD) shows the leading row at
 -- litA, tint lr/lg/lb
@@ -84,8 +103,19 @@ local TURNS = { 1, 1, -1, 1, -1, -1, 1, -1 } -- (sx, sy) per turn: the two diago
 -- The blade's curve in the textures' pixels (y down; tools/make_textures.py SLASH_*)
 local SLASH = { x0 = 22, y0 = 48, cx = 176, cy = 34, x1 = 232, y1 = 214, n = 256 }
 local FROST_BLADE = { HOLD = 0.12, FADE = 0.25, dr = 0.17, dg = 0.44, db = 0.66, da = 0.6, tr = 0.8, tg = 0.93, tb = 1 }
-local CUT_BLADE = { HOLD = 0.03, FADE = 0.15, TAIL0 = 0.04, TAIL = 0.12, dr = 0.22, dg = 0.01, db = 0.01, da = 0.75,
-    tr = 1, tg = 0.75, tb = 0.7 }
+local CUT_BLADE = {
+    HOLD = 0.03,
+    FADE = 0.15,
+    TAIL0 = 0.04,
+    TAIL = 0.12,
+    dr = 0.22,
+    dg = 0.01,
+    db = 0.01,
+    da = 0.75,
+    tr = 1,
+    tg = 0.75,
+    tb = 0.7,
+}
 
 -- the blade's turn for this hit: steps on whenever a new hit lands (flashAt moves), from a random first one
 local function bladeTurn(s)
@@ -103,8 +133,12 @@ end
 -- The badge mask (Fx.lua) hides whatever still crosses it.
 local function bladeShift(P, sx, sy)
     local k = P * BLADE.BADGE * min(1.5, max(0.5, geo.br / 0.18))
-    if sx > 0 and sy < 0 then return 0, -k end
-    if sx < 0 and sy > 0 then return -k * 0.75, 0 end
+    if sx > 0 and sy < 0 then
+        return 0, -k
+    end
+    if sx < 0 and sy > 0 then
+        return -k * 0.75, 0
+    end
     return 0, 0
 end
 
@@ -133,8 +167,12 @@ local function drawBlade(b, lit, dark, tip, real, amp, P, sx, sy)
     local cx = P * 0.5 + sx * w * ((u0 + u1) / 2 - 0.5) + ox -- the wipe grows from the side the blade starts on
     local wv = w * (u1 - u0)
     local l, r, v0, v1 = u0, u1, 0, 1
-    if sx < 0 then l, r = u1, u0 end
-    if sy < 0 then v0, v1 = 1, 0 end
+    if sx < 0 then
+        l, r = u1, u0
+    end
+    if sy < 0 then
+        v0, v1 = 1, 0
+    end
     centre(dark, art, "TOPLEFT", cx + sx * P * BLADE.EDGE, -P * 0.5 + oy + sy * P * BLADE.EDGE, wv, w) -- outer side
     dark:SetTexCoord(l, r, v0, v1)
     show(dark, b.da * a, b.dr, b.dg, b.db)
@@ -154,8 +192,12 @@ end
 
 -- an angle (y up) mirrored with the blade's turn
 local function turnAngle(a, sx, sy)
-    if sx < 0 then a = pi - a end
-    if sy < 0 then a = -a end
+    if sx < 0 then
+        a = pi - a
+    end
+    if sy < 0 then
+        a = -a
+    end
     return a
 end
 
@@ -168,8 +210,11 @@ end
 -- Each wind streak sits `off` pixels off the curve at `t` (+ = its outer side), starts as the wipe passes it and
 -- rushes on along the curve. All on the outer side: one swept wake, not scattered ticks.
 local GUSTS = {
-    { t = 0.2, off = 16, len = 0.55 }, { t = 0.36, off = 25, len = 0.45 }, { t = 0.5, off = 14, len = 0.65 },
-    { t = 0.66, off = 22, len = 0.5 }, { t = 0.82, off = 15, len = 0.55 },
+    { t = 0.2, off = 16, len = 0.55 },
+    { t = 0.36, off = 25, len = 0.45 },
+    { t = 0.5, off = 14, len = 0.65 },
+    { t = 0.66, off = 22, len = 0.5 },
+    { t = 0.82, off = 15, len = 0.55 },
 }
 local GUST = { LIFE = 0.14, HOLD = 0.05, RUSH = 0.55, W = 0.06, A = 1, DARK = 0.015 } -- real seconds; P units
 
@@ -194,7 +239,8 @@ local function drawGusts(s, real, P, sx, sy)
         local t, d = s.gusts[i], s.gustsDark[i]
         local la = real - g.at
         if la < 0 or la > GUST.LIFE then
-            t:Hide(); d:Hide()
+            t:Hide()
+            d:Hide()
         else
             local e = easeOut(la / GUST.LIFE)
             local dx, dy = sx * g.tx, -sy * g.ty -- along the blade, art coords (y up)
@@ -215,8 +261,15 @@ end
 local CUT_TEX = { "cut", "cutDark", "cutTip" }
 
 school({
-    bit = 1, key = "physical", color = { 0.9, 0.15, 0.1 }, glow = { 0.85, 0.12, 0.08 }, linger = 0,
-    dark = { 0.35, 0.03, 0.03 }, darkMain = true, haloA = 0.8, pulseKey = "meleePulse",
+    bit = 1,
+    key = "physical",
+    color = { 0.9, 0.15, 0.1 },
+    glow = { 0.85, 0.12, 0.08 },
+    linger = 0,
+    dark = { 0.35, 0.03, 0.03 },
+    darkMain = true,
+    haloA = 0.8,
+    pulseKey = "meleePulse",
     Build = function(s)
         s.thump = tex(pf, M .. "dd-hole.tga", "BLEND", "inner")
         s.cutDark = tex(art, M .. "dd-cut.tga", "BLEND", false, "OVERLAY", 3)
@@ -235,7 +288,10 @@ school({
         show(s.thump, 0.5 * s.amp * lin(age, 0.45), 0.45, 0.02, 0.02)
         if not ns.db.meleeSlash then -- off in the options: melee hits can come fast
             hideAll(s, CUT_TEX)
-            for i, t in ipairs(s.gusts) do t:Hide(); s.gustsDark[i]:Hide() end
+            for i, t in ipairs(s.gusts) do
+                t:Hide()
+                s.gustsDark[i]:Hide()
+            end
             return
         end
         local sx, sy = bladeTurn(s)
@@ -248,7 +304,11 @@ school({
 -- more lances keep striking the frame and throw sparks. White-gold, hard edged, everything moves down or out.
 
 school({
-    bit = 2, key = "holy", color = { 1, 0.9, 0.55 }, glow = { 1, 0.85, 0.5 }, rimColor = { 1, 0.97, 0.85 },
+    bit = 2,
+    key = "holy",
+    color = { 1, 0.9, 0.55 },
+    glow = { 1, 0.85, 0.5 },
+    rimColor = { 1, 0.97, 0.85 },
     dark = { 0.25, 0.18, 0.02 },
     Build = function(s)
         s.lance = tex(art, M .. "dd-lance.tga", "ADD", false, "OVERLAY", 2)
@@ -256,12 +316,21 @@ school({
         s.shock = tex(back, M .. "dd-ring.tga", "ADD", false, "BORDER", 1)
         s.sear = tex(pf, M .. "dd-glow.tga", "ADD", true)
     end,
-    pulse = function(s, clock) return flicker(s, clock, 0.85, 0.06) end, -- a searing shimmer
+    pulse = function(s, clock)
+        return flicker(s, clock, 0.85, 0.06)
+    end, -- a searing shimmer
     Draw = function(s, I, F, age, clock, P)
         -- the strike: a spear of light flies in at an angle and hits the portrait in 0.09 s, then burns out
         local travel = (1 - easeOut(age / 0.09)) * P * 1.6
-        rooted(s.lance, P * 0.5 - sin(LANCE_TILT) * travel, -P * 0.3 + cos(LANCE_TILT) * travel,
-            P * 0.3, P * 1.0, LANCE_TILT, 1)
+        rooted(
+            s.lance,
+            P * 0.5 - sin(LANCE_TILT) * travel,
+            -P * 0.3 + cos(LANCE_TILT) * travel,
+            P * 0.3,
+            P * 1.0,
+            LANCE_TILT,
+            1
+        )
         show(s.lance, 1.0 * s.amp * (age < 0.09 and 1 or lin(age - 0.09, 0.3)), 1, 0.96, 0.82)
         -- impact: sunburst and shock ring from behind the portrait, blowing outward
         local hitAge = age - 0.07
@@ -276,12 +345,43 @@ school({
         show(s.sear, 0.35 * F + 0.18 * I * (s.flick or 1), 1, 0.97, 0.85)
     end,
     emit = {
-        { file = "dd-lance.tga", n = 6, rate = 0, burst = 3, life = 0.28, w = 0.16, h = 0.5, alpha = 0.95,
-          at = "top", y0 = 0.9, vx = 0.8, vy = -3.4, align = true, layer = "back", env = "fade",
-          color = { 1, 0.95, 0.8 } }, -- strikes only with a hit; the linger is the shimmer and sparks
-        { file = "dd-flare.tga", n = 12, rate = 5, burst = 6, life = 0.4, w = 0.12, h = 0.12, alpha = 0.9,
-          at = "top", y0 = 0.02, vy = 0.9, vyr = 0.5, vxr = 0.9, grav = 3, spin = 4, env = "fade",
-          color = { 1, 0.9, 0.6 } },
+        {
+            file = "dd-lance.tga",
+            n = 6,
+            rate = 0,
+            burst = 3,
+            life = 0.28,
+            w = 0.16,
+            h = 0.5,
+            alpha = 0.95,
+            at = "top",
+            y0 = 0.9,
+            vx = 0.8,
+            vy = -3.4,
+            align = true,
+            layer = "back",
+            env = "fade",
+            color = { 1, 0.95, 0.8 },
+        }, -- strikes only with a hit; the linger is the shimmer and sparks
+        {
+            file = "dd-flare.tga",
+            n = 12,
+            rate = 5,
+            burst = 6,
+            life = 0.4,
+            w = 0.12,
+            h = 0.12,
+            alpha = 0.9,
+            at = "top",
+            y0 = 0.02,
+            vy = 0.9,
+            vyr = 0.5,
+            vxr = 0.9,
+            grav = 3,
+            spin = 4,
+            env = "fade",
+            color = { 1, 0.9, 0.6 },
+        },
     },
 })
 
@@ -291,7 +391,11 @@ school({
 local MAGMA = { IN = 0.08, HOLD = 0.1, OUT = 0.4 } -- fire runs at tempo 1: these are real seconds
 
 school({
-    bit = 4, key = "fire", color = { 1, 0.4, 0.08 }, glow = { 1, 0.3, 0.04 }, rimColor = { 1, 0.5, 0.12 },
+    bit = 4,
+    key = "fire",
+    color = { 1, 0.4, 0.08 },
+    glow = { 1, 0.3, 0.04 },
+    rimColor = { 1, 0.5, 0.12 },
     dark = { 0.25, 0.04, 0.0 },
     Build = function(s)
         s.embers = tex(bfc, M .. "dd-embers.png", "ADD", false, "OVERLAY")
@@ -302,7 +406,9 @@ school({
         s.magmaB = tex(pf, M .. "dd-magma.tga", "BLEND", "inner", "OVERLAY", 2)
         s.magmaLit = tex(pf, M .. "dd-magma.tga", "ADD", "inner", "OVERLAY", 3)
     end,
-    pulse = function(s, clock) return flicker(s, clock, 0.75, 0.1) end,
+    pulse = function(s, clock)
+        return flicker(s, clock, 0.75, 0.1)
+    end,
     Draw = function(s, I, F, age, clock, P, B, W)
         s.embers:ClearAllPoints()
         s.embers:SetPoint("RIGHT", fx.fill, "RIGHT", 0, 0)
@@ -321,19 +427,78 @@ school({
         local cool = min(1, max(0, (age - MAGMA.IN) / (MAGMA.HOLD + MAGMA.OUT)))
         centre(s.scorch, pf, "CENTER", 0, 0, P * geo.face * 1.3)
         show(s.scorch, 0.35 * rp, 0.35, 0.16, 0.06)
-        rimStrike(s.magmaA, s.magmaB, s.magmaLit, rp, min(1, 2 * rp) * (0.7 + 0.3 * s.amp),
-            0.8 * s.amp * rp * (1 - cool), P, 1, 1 - 0.45 * cool, 1 - 0.75 * cool, 1, 0.55, 0.15)
+        rimStrike(
+            s.magmaA,
+            s.magmaB,
+            s.magmaLit,
+            rp,
+            min(1, 2 * rp) * (0.7 + 0.3 * s.amp),
+            0.8 * s.amp * rp * (1 - cool),
+            P,
+            1,
+            1 - 0.45 * cool,
+            1 - 0.75 * cool,
+            1,
+            0.55,
+            0.15
+        )
         show(s.singe, 0.3 * I, 0.3, 0.06, 0.01)
     end,
     emit = {
-        { file = "dd-flame.tga", n = 11, rate = 7, burst = 4, life = 0.55, w = 0.26, h = 0.5, alpha = 0.8,
-          at = "top", y0 = 0.15, vy = 0.55, sway = 0.03, color = { 1, 0.36, 0.06 } },
-        { file = "dd-flare.tga", n = 14, rate = 6, burst = 5, life = 0.9, w = 0.11, h = 0.11, alpha = 0.95,
-          at = "top", y0 = 0.08, vy = 1.2, vxr = 0.25, sway = 0.08, spin = 2, color = { 1, 0.55, 0.15 } },
+        {
+            file = "dd-flame.tga",
+            n = 11,
+            rate = 7,
+            burst = 4,
+            life = 0.55,
+            w = 0.26,
+            h = 0.5,
+            alpha = 0.8,
+            at = "top",
+            y0 = 0.15,
+            vy = 0.55,
+            sway = 0.03,
+            color = { 1, 0.36, 0.06 },
+        },
+        {
+            file = "dd-flare.tga",
+            n = 14,
+            rate = 6,
+            burst = 5,
+            life = 0.9,
+            w = 0.11,
+            h = 0.11,
+            alpha = 0.95,
+            at = "top",
+            y0 = 0.08,
+            vy = 1.2,
+            vxr = 0.25,
+            sway = 0.08,
+            spin = 2,
+            color = { 1, 0.55, 0.15 },
+        },
         -- the cracks spit sparks up off the portrait
-        { file = "dd-flare.tga", n = 8, rate = 0, burst = 6, delay = 0.04, life = 0.5, w = 0.1, h = 0.1, alpha = 1,
-          at = "portrait", r = 0.3, arc = { 0.2 * pi, 0.8 * pi }, vy = 1.9, vyr = 0.6, vxr = 0.6, grav = 1.5, spin = 3,
-          env = "fade", color = { 1, 0.7, 0.25 } },
+        {
+            file = "dd-flare.tga",
+            n = 8,
+            rate = 0,
+            burst = 6,
+            delay = 0.04,
+            life = 0.5,
+            w = 0.1,
+            h = 0.1,
+            alpha = 1,
+            at = "portrait",
+            r = 0.3,
+            arc = { 0.2 * pi, 0.8 * pi },
+            vy = 1.9,
+            vyr = 0.6,
+            vxr = 0.6,
+            grav = 1.5,
+            spin = 3,
+            env = "fade",
+            color = { 1, 0.7, 0.25 },
+        },
     },
 })
 
@@ -344,27 +509,42 @@ school({
 -- the frame. Each slides out from behind the portrait (backClip hides anything left of the portrait's middle).
 -- Olive and brown-green, not bright magic green. Nothing sits on the portrait's border (level, PvP badges).
 
-local VINE_LEN = 16   -- dd-vine.png's length in vine heights (tools/make_textures.py)
+local VINE_LEN = 16 -- dd-vine.png's length in vine heights (tools/make_textures.py)
 local VINE_PERIOD = 4 -- its body repeats every 4 vine heights, so two pieces of whole periods meet seamlessly
 local VINE_GROW = 0.7 -- school seconds for the vines to slide out (eased in and out)
 
 -- grows to 1 over VINE_GROW while the school lingers (smooth both ends), slides back in as it fades
 local function vineGrow(s, I, dt)
-    if I > 0.02 then s.grown = min(1, (s.grown or 0) + dt / VINE_GROW) else s.grown = 0 end
+    if I > 0.02 then
+        s.grown = min(1, (s.grown or 0) + dt / VINE_GROW)
+    else
+        s.grown = 0
+    end
     local x = s.grown
     return x * x * (3 - 2 * x) * min(1, I * 2.5)
 end
 
 school({
-    bit = 8, key = "nature", color = { 0.55, 0.85, 0.25 }, glow = { 0.38, 0.45, 0.06 }, rimColor = { 0.5, 0.6, 0.12 },
-    dark = { 0.07, 0.12, 0.0 }, darkMain = true, haloA = 0.8, tempo = 2,
+    bit = 8,
+    key = "nature",
+    color = { 0.55, 0.85, 0.25 },
+    glow = { 0.38, 0.45, 0.06 },
+    rimColor = { 0.5, 0.6, 0.12 },
+    dark = { 0.07, 0.12, 0.0 },
+    darkMain = true,
+    haloA = 0.8,
+    tempo = 2,
     Build = function(s)
         s.sick = tex(pf, M .. "dd-hole.tga", "BLEND", true)
         s.rot = tile(M .. "dd-rot.png", "BLEND")
         s.vines = {}
-        for i = 1, 4 do s.vines[i] = tex(backClip, M .. "dd-vine.png", "BLEND", false, "ARTWORK") end
+        for i = 1, 4 do
+            s.vines[i] = tex(backClip, M .. "dd-vine.png", "BLEND", false, "ARTWORK")
+        end
     end,
-    pulse = function(s, clock) return 0.85 + 0.15 * sin(clock * 2 * pi * 0.5) end,
+    pulse = function(s, clock)
+        return 0.85 + 0.15 * sin(clock * 2 * pi * 0.5)
+    end,
     Draw = function(s, I, F, age, clock, P, B, W, dt)
         local g = vineGrow(s, I, dt)
         -- the hit: sickness closes in over the face
@@ -398,17 +578,62 @@ school({
     end,
     emit = {
         -- the hit: thorn splinters burst off the portrait, away from the bars
-        { file = "dd-shard.tga", n = 5, rate = 0, burst = 4, life = 0.35, w = 0.18, h = 0.18, alpha = 1,
-          blend = "BLEND", at = "portrait", r = 0.4, arc = { 0.5 * pi, 1.5 * pi }, radial = 1.4, grav = 3, spinr = 6,
-          rows = 4, env = "fade", color = { 0.35, 0.45, 0.08 } },
+        {
+            file = "dd-shard.tga",
+            n = 5,
+            rate = 0,
+            burst = 4,
+            life = 0.35,
+            w = 0.18,
+            h = 0.18,
+            alpha = 1,
+            blend = "BLEND",
+            at = "portrait",
+            r = 0.4,
+            arc = { 0.5 * pi, 1.5 * pi },
+            radial = 1.4,
+            grav = 3,
+            spinr = 6,
+            rows = 4,
+            env = "fade",
+            color = { 0.35, 0.45, 0.08 },
+        },
         -- poison drips off the frame's underside: each bead hangs from the lower edge (never up over the mana bar),
         -- then falls a short way: solid until `full` seconds of fall, gone by `gone` (about 0.26 and 0.47 P down).
         -- tip: dd-drip's point is 6 of its 64 rows down (tools/make_textures.py)
-        { file = "dd-drip.tga", n = 8, rate = 1.5, burst = 4, w = 0.13, h = 0.24, alpha = 1, blend = "BLEND",
-          at = "bottom", hang = 0.35, full = 0.45, gone = 0.6, tip = 0.406, grav = 2.6, env = "drip",
-          color = { 1, 1, 1 } },
-        { file = "dd-glow.tga", n = 6, rate = 2, burst = 1, life = 1.6, w = 0.09, h = 0.09, alpha = 0.55,
-          at = "top", y0 = 0.05, vy = 0.3, sway = 0.1, color = { 0.55, 0.7, 0.15 } },
+        {
+            file = "dd-drip.tga",
+            n = 8,
+            rate = 1.5,
+            burst = 4,
+            w = 0.13,
+            h = 0.24,
+            alpha = 1,
+            blend = "BLEND",
+            at = "bottom",
+            hang = 0.35,
+            full = 0.45,
+            gone = 0.6,
+            tip = 0.406,
+            grav = 2.6,
+            env = "drip",
+            color = { 1, 1, 1 },
+        },
+        {
+            file = "dd-glow.tga",
+            n = 6,
+            rate = 2,
+            burst = 1,
+            life = 1.6,
+            w = 0.09,
+            h = 0.09,
+            alpha = 0.55,
+            at = "top",
+            y0 = 0.05,
+            vy = 0.3,
+            sway = 0.1,
+            color = { 0.55, 0.7, 0.15 },
+        },
     },
 })
 
@@ -421,9 +646,26 @@ local SHATTER = 0.36 -- effect seconds from the hit to the portrait's ice breaki
 local RIME_FRAMES = 8 -- rows in dd-rime.tga, each a little thicker (tools/make_textures.py)
 local FROST_GROW = 0.5 -- school seconds (frost runs at tempo 2) for the frost and rime to creep in
 local FLECK_ARC = { -0.2 * pi, 0.6 * pi } -- the strike's ice flecks fly off its outer side (as drawn: up and right)
-local FLECKS = { styles = { ice = true }, file = "dd-flare.tga", n = 7, rate = 0, burst = 6, delay = 0.05,
-    life = 0.4, w = 0.11, h = 0.11, alpha = 1, at = "portrait", r = 0.25, arc = { FLECK_ARC[1], FLECK_ARC[2] },
-    radial = 1.5, grav = 1, spin = 4, env = "fade", color = { 0.85, 0.95, 1 } }
+local FLECKS = {
+    styles = { ice = true },
+    file = "dd-flare.tga",
+    n = 7,
+    rate = 0,
+    burst = 6,
+    delay = 0.05,
+    life = 0.4,
+    w = 0.11,
+    h = 0.11,
+    alpha = 1,
+    at = "portrait",
+    r = 0.25,
+    arc = { FLECK_ARC[1], FLECK_ARC[2] },
+    radial = 1.5,
+    grav = 1,
+    spin = 4,
+    env = "fade",
+    color = { 0.85, 0.95, 1 },
+}
 
 local function rimeRow(t, row)
     t:SetTexCoord(0, 1, (row - 1) / RIME_FRAMES, row / RIME_FRAMES)
@@ -457,8 +699,21 @@ end
 -- punch (0..1): a frostbolt's impact floods the window with frost for a moment
 local function drawIce(s, I, age, P, g, punch)
     local hit = age < 0 and 0 or s.amp * min(1, age / 0.03) * lin(age, 0.6)
-    rimStrike(s.frostA, s.frostB, s.frostLit, max(g, punch), max(min(1, 1.5 * I), punch), max(0.4 * hit, 0.6 * punch),
-        P, 1, 1, 1, 0.7, 0.88, 1)
+    rimStrike(
+        s.frostA,
+        s.frostB,
+        s.frostLit,
+        max(g, punch),
+        max(min(1, 1.5 * I), punch),
+        max(0.4 * hit, 0.6 * punch),
+        P,
+        1,
+        1,
+        1,
+        0.7,
+        0.88,
+        1
+    )
 end
 
 -- the frost strike; its ice flecks fly off the side the blade's curve bulges to
@@ -476,21 +731,55 @@ end
 -- ice spikes punches out from behind the portrait on the far side, shards splashing on past it. The hit's flash and
 -- number wait for it to land (BOLT.FLY, via OnHit). Real seconds, like the blades. Each hit is a strike or a bolt
 -- with equal chance, then takes a random direction; `/dd test frost bolt|slash` forces one or the other.
-local BOLT = { CHANCE = 0.5, FLY = 0.15, FROM = 1.05, ANG = { 0.3 * pi, 0.9 * pi }, NOVA_IN = 0.12, NOVA_HOLD = 0.08,
-    NOVA_OUT = 0.28, PUNCH = 0.5 }
+local BOLT = {
+    CHANCE = 0.5,
+    FLY = 0.15,
+    FROM = 1.05,
+    ANG = { 0.3 * pi, 0.9 * pi },
+    NOVA_IN = 0.12,
+    NOVA_HOLD = 0.08,
+    NOVA_OUT = 0.28,
+    PUNCH = 0.5,
+}
 local BOLT_TEX = { "boltTrail", "boltTrailDark", "boltIce", "nova", "novaLit" }
-local BOLT_SHARDS = { variant = "bolt", styles = { ice = true }, file = "dd-shard.tga", n = 8, rate = 0,
-    burst = 7, delay = 0.22, life = 0.4, w = 0.2, h = 0.2, alpha = 1, blend = "BLEND", at = "portrait", r = 0.3,
-    arc = { 0, 1 }, radial = 2.6, grav = 3, spinr = 9, rows = 4, env = "fade", color = { 1, 1, 1 } }
+local BOLT_SHARDS = {
+    variant = "bolt",
+    styles = { ice = true },
+    file = "dd-shard.tga",
+    n = 8,
+    rate = 0,
+    burst = 7,
+    delay = 0.22,
+    life = 0.4,
+    w = 0.2,
+    h = 0.2,
+    alpha = 1,
+    blend = "BLEND",
+    at = "portrait",
+    r = 0.3,
+    arc = { 0, 1 },
+    radial = 2.6,
+    grav = 3,
+    spinr = 9,
+    rows = 4,
+    env = "fade",
+    color = { 1, 1, 1 },
+}
 FLECKS.variant = "slash"
 
 -- each new hit: its look (s.variant "slash" or "bolt"); returns how long until it lands (real seconds)
 local function frostOnHit(s)
     local bolt
-    if s.force then bolt = s.force == "bolt" else bolt = random() < BOLT.CHANCE end
+    if s.force then
+        bolt = s.force == "bolt"
+    else
+        bolt = random() < BOLT.CHANCE
+    end
     s.force = nil
     s.variant = bolt and "bolt" or "slash"
-    if not bolt or ns.db.frostStyle == "shatter" then return 0 end
+    if not bolt or ns.db.frostStyle == "shatter" then
+        return 0
+    end
     s.boltAng = BOLT.ANG[1] + (BOLT.ANG[2] - BOLT.ANG[1]) * random()
     return BOLT.FLY
 end
@@ -516,11 +805,15 @@ local function drawBolt(s, P, tempo)
         fx.along(s.boltIce, x, y, ang, P * 0.36, P * 1.42, 0.96)
         show(s.boltIce, a, 1, 1, 1)
     else
-        s.boltTrail:Hide(); s.boltTrailDark:Hide(); s.boltIce:Hide()
+        s.boltTrail:Hide()
+        s.boltTrailDark:Hide()
+        s.boltIce:Hide()
     end
     local n = real - BOLT.FLY -- since the impact
     if n < 0 then
-        s.nova:Hide(); s.novaLit:Hide(); s.flare:Hide()
+        s.nova:Hide()
+        s.novaLit:Hide()
+        s.flare:Hide()
         return 0
     end
     -- ice spikes punch out from behind the portrait on the far side (dd-nova's spray points right: turned to
@@ -542,8 +835,15 @@ local SHATTER_TEX = { "freeze", "crack" }
 local SLASH_TEX = { "slash", "slashDark", "slashTip" }
 
 school({
-    bit = 16, key = "frost", color = { 0.45, 0.75, 1 }, glow = { 0.38, 0.68, 1 }, rimColor = { 0.75, 0.9, 1 },
-    dark = { 0.02, 0.08, 0.2 }, styleKey = "frostStyle", tempo = 2, anyTurn = true,
+    bit = 16,
+    key = "frost",
+    color = { 0.45, 0.75, 1 },
+    glow = { 0.38, 0.68, 1 },
+    rimColor = { 0.75, 0.9, 1 },
+    dark = { 0.02, 0.08, 0.2 },
+    styleKey = "frostStyle",
+    tempo = 2,
+    anyTurn = true,
     Build = function(s)
         s.rimGlow = tex(pf, M .. "dd-hole.tga", "ADD", "inner")
         s.chill = bfc:CreateTexture(nil, "ARTWORK")
@@ -581,15 +881,23 @@ school({
             punch = drawBolt(s, P, s.tempo)
             -- nothing frosts until it lands: the frost's growth and its hit flash wait for the bolt
             local flying = BOLT.FLY * s.tempo
-            if age < flying then dt = 0 end
+            if age < flying then
+                dt = 0
+            end
             age = age - flying
         else
             hideAll(s, BOLT_TEX)
         end
         show(s.chill, 0.06 * I, 0.6, 0.85, 1) -- light: the health numbers keep their contrast
-        if style ~= "ice" then hideAll(s, ICE_TEX) end
-        if style ~= "shatter" then hideAll(s, SHATTER_TEX) end
-        if style == "ice" then s.rimGlow:Hide() else
+        if style ~= "ice" then
+            hideAll(s, ICE_TEX)
+        end
+        if style ~= "shatter" then
+            hideAll(s, SHATTER_TEX)
+        end
+        if style == "ice" then
+            s.rimGlow:Hide()
+        else
             centre(s.rimGlow, pf, "CENTER", 0, 0, P * geo.face * (1.05 + 0.2 * lin(age, 0.25)))
             show(s.rimGlow, 0.35 * I, 0.6, 0.85, 1)
         end
@@ -600,24 +908,95 @@ school({
             drawShatter(s, age, P)
         else
             drawIce(s, I, age, P, g, punch)
-            if not bolt then drawSlash(s, P) end
+            if not bolt then
+                drawSlash(s, P)
+            end
         end
     end,
     emit = {
         -- shatter: shards burst off the portrait, away from the bars (left, up, down), and off the bar's end
-        { style = "shatter", file = "dd-shard.tga", n = 12, rate = 0, burst = 10, delay = SHATTER, life = 0.5,
-          w = 0.36, h = 0.36, alpha = 1, blend = "BLEND", at = "portrait", r = 0.35, arc = { 0.45 * pi, 1.2 * pi },
-          radial = 3.4, grav = 3.5, spinr = 9, rows = 4, env = "fade", color = { 1, 1, 1 } },
-        { style = "shatter", file = "dd-shard.tga", n = 3, rate = 0.5, burst = 1, delay = SHATTER, life = 0.5, w = 0.2,
-          h = 0.2, alpha = 1, blend = "BLEND", at = "end", vx = 0.8, vxr = 0.3, vy = 0.6, grav = 5, spinr = 6,
-          rows = 4, env = "fade", color = { 1, 1, 1 } },
+        {
+            style = "shatter",
+            file = "dd-shard.tga",
+            n = 12,
+            rate = 0,
+            burst = 10,
+            delay = SHATTER,
+            life = 0.5,
+            w = 0.36,
+            h = 0.36,
+            alpha = 1,
+            blend = "BLEND",
+            at = "portrait",
+            r = 0.35,
+            arc = { 0.45 * pi, 1.2 * pi },
+            radial = 3.4,
+            grav = 3.5,
+            spinr = 9,
+            rows = 4,
+            env = "fade",
+            color = { 1, 1, 1 },
+        },
+        {
+            style = "shatter",
+            file = "dd-shard.tga",
+            n = 3,
+            rate = 0.5,
+            burst = 1,
+            delay = SHATTER,
+            life = 0.5,
+            w = 0.2,
+            h = 0.2,
+            alpha = 1,
+            blend = "BLEND",
+            at = "end",
+            vx = 0.8,
+            vxr = 0.3,
+            vy = 0.6,
+            grav = 5,
+            spinr = 6,
+            rows = 4,
+            env = "fade",
+            color = { 1, 1, 1 },
+        },
         -- shatter: while it lingers, splinters fall from the frame's underside
-        { style = "shatter", file = "dd-shard.tga", n = 6, rate = 1.2, burst = 0, life = 0.6, w = 0.2, h = 0.2,
-          alpha = 1, blend = "BLEND", at = "bottom", y0 = -0.06, vxr = 0.3, grav = 4, spinr = 6, rows = 4,
-          env = "fade", color = { 1, 1, 1 } },
+        {
+            style = "shatter",
+            file = "dd-shard.tga",
+            n = 6,
+            rate = 1.2,
+            burst = 0,
+            life = 0.6,
+            w = 0.2,
+            h = 0.2,
+            alpha = 1,
+            blend = "BLEND",
+            at = "bottom",
+            y0 = -0.06,
+            vxr = 0.3,
+            grav = 4,
+            spinr = 6,
+            rows = 4,
+            env = "fade",
+            color = { 1, 1, 1 },
+        },
         -- ice and shatter: frost glints round the face
-        { styles = ICY, file = "dd-flare.tga", n = 6, rate = 2.5, burst = 2, life = 0.35, w = 0.16, h = 0.16,
-          alpha = 0.9, at = "portrait", r = 0.66, arc = { 0.4 * pi, 1.6 * pi }, spin = 3, color = { 0.8, 0.93, 1 } },
+        {
+            styles = ICY,
+            file = "dd-flare.tga",
+            n = 6,
+            rate = 2.5,
+            burst = 2,
+            life = 0.35,
+            w = 0.16,
+            h = 0.16,
+            alpha = 0.9,
+            at = "portrait",
+            r = 0.66,
+            arc = { 0.4 * pi, 1.6 * pi },
+            spin = 3,
+            color = { 0.8, 0.93, 1 },
+        },
         FLECKS, -- ice: the frost strike throws ice flecks off its outer side
         BOLT_SHARDS, -- ice: a frostbolt's shards splash on past the face
     },
@@ -633,8 +1012,21 @@ local VEIN = { IN = 0.1, HOLD = 0.3, OUT = 0.8 } -- school seconds: shoot in, ho
 
 local function drawCorruption(s, I, F, age, clock, P, dt)
     local rp = strikeReach(age, VEIN) -- this hit's veins; a little corruption stays at the rim while it lingers
-    rimStrike(s.veinA, s.veinB, s.veinLit, max(rp, 0.25 * min(1, I * 2)), max(rp, 0.45 * I), 0.7 * F * rp, P,
-        1, 1, 1, 0.7, 0.4, 1) -- the veins flare violet as they bite
+    rimStrike(
+        s.veinA,
+        s.veinB,
+        s.veinLit,
+        max(rp, 0.25 * min(1, I * 2)),
+        max(rp, 0.45 * I),
+        0.7 * F * rp,
+        P,
+        1,
+        1,
+        1,
+        0.7,
+        0.4,
+        1
+    ) -- the veins flare violet as they bite
     centre(s.voidIn, pf, "CENTER", 0, 0, P * geo.face * 1.15) -- the window's edge darkens, inside the ring
     show(s.voidIn, 0.45 * I + 0.4 * F, 0.06, 0, 0.12)
     centre(s.dim, pf, "CENTER", 0, 0, P * geo.face * 1.1)
@@ -666,8 +1058,11 @@ local function drawTentacles(s, I, clock, P, g)
     for i, d in ipairs(TENTACLES) do
         local t = s.tents[i]
         local x, y
-        if d.bar then x, y = P * 0.5 + (geo.A - P * 0.5) * d.bar, -geo.tt - geo.P * 0.05
-        else x, y = d.x * P, d.y * P end
+        if d.bar then
+            x, y = P * 0.5 + (geo.A - P * 0.5) * d.bar, -geo.tt - geo.P * 0.05
+        else
+            x, y = d.x * P, d.y * P
+        end
         local writhe = 0.2 * sin(clock * 1.4 + d.ph) + 0.08 * sin(clock * 3.1 + d.ph * 2)
         local gi = max(0, min(1, g * 1.25 - (i - 1) * 0.08)) -- they rise one after another
         rooted(t, x, y, P * 0.55 * d.h, P * 1.1 * d.h, d.lean + writhe, gi)
@@ -679,8 +1074,17 @@ local GRIP_TEX = { "grip", "gripLit" }
 local CORRUPT_TEX = { "veinA", "veinB", "veinLit", "swirl", "swirlLit", "voidIn" }
 
 school({
-    bit = 32, key = "shadow", color = { 0.6, 0.35, 1 }, glow = { 0.32, 0.05, 0.7 }, rimColor = { 0.55, 0.25, 1 },
-    dark = { 0.05, 0.0, 0.1 }, darkMain = true, haloA = 0.6, rimA = 0.45, styleKey = "shadowStyle", tempo = 2,
+    bit = 32,
+    key = "shadow",
+    color = { 0.6, 0.35, 1 },
+    glow = { 0.32, 0.05, 0.7 },
+    rimColor = { 0.55, 0.25, 1 },
+    dark = { 0.05, 0.0, 0.1 },
+    darkMain = true,
+    haloA = 0.6,
+    rimA = 0.45,
+    styleKey = "shadowStyle",
+    tempo = 2,
     styleTempo = { tentacles = 1 },
     Build = function(s)
         s.void = tex(pf, M .. "dd-hole.tga", "BLEND", true)
@@ -695,16 +1099,28 @@ school({
         s.grip = tex(pf, M .. "dd-grip.tga", "BLEND", false, "OVERLAY", 4)
         s.gripLit = tex(pf, M .. "dd-grip.tga", "ADD", false, "OVERLAY", 5)
         s.tents = {}
-        for i = 1, #TENTACLES do s.tents[i] = tex(back, M .. "dd-tentacle.tga", "BLEND", false, "ARTWORK", i) end
+        for i = 1, #TENTACLES do
+            s.tents[i] = tex(back, M .. "dd-tentacle.tga", "BLEND", false, "ARTWORK", i)
+        end
     end,
-    pulse = function(s, clock) return 0.8 + 0.2 * sin(clock * 2 * pi * 0.6) end,
+    pulse = function(s, clock)
+        return 0.8 + 0.2 * sin(clock * 2 * pi * 0.6)
+    end,
     Draw = function(s, I, F, age, clock, P, B, W, dt)
         local style = ns.db.shadowStyle
         drift(s.smoke, clock, 5, W, B)
         show(s.smoke, 0.25 * I, 0.1, 0.0, 0.2)
-        if style ~= "tentacles" then for _, t in ipairs(s.tents) do t:Hide() end end
-        if style ~= "grip" then hideAll(s, GRIP_TEX) end
-        if style ~= "corruption" then hideAll(s, CORRUPT_TEX) end
+        if style ~= "tentacles" then
+            for _, t in ipairs(s.tents) do
+                t:Hide()
+            end
+        end
+        if style ~= "grip" then
+            hideAll(s, GRIP_TEX)
+        end
+        if style ~= "corruption" then
+            hideAll(s, CORRUPT_TEX)
+        end
         if style == "tentacles" then
             s.dim:Hide()
             centre(s.void, pf, "CENTER", 0, 0, P * (1.4 - 0.4 * easeOut(age / 0.7))) -- closing in
@@ -719,7 +1135,9 @@ school({
         end
         -- a new grip (nothing held yet) winds forward into place from wide; a grip already held squeezes. With
         -- no new hit it lets go: loosens and slithers back the way it came while it fades.
-        if age < (s.prevAge or 1e9) then s.fresh = (s.held or 0) < 0.3 end
+        if age < (s.prevAge or 1e9) then
+            s.fresh = (s.held or 0) < 0.3
+        end
         s.prevAge = age
         local wind = s.fresh and (1 - easeOut(age / 0.22)) or 0
         local let = age > 0.5 and min(1, (age - 0.5) / 1.2) or 0
@@ -743,24 +1161,115 @@ school({
     end,
     emit = {
         -- corruption: void wisps shed off the vortex at the frame's far end, a few violet motes
-        { style = "corruption", file = "dd-glow.tga", n = 8, rate = 2.2, burst = 3, life = 1.1, w = 0.32, h = 0.32,
-          alpha = 0.75, blend = "BLEND", at = "end", vx = 0.35, vy = 0.12, vyr = 0.25, sway = 0.1, grow = 0.9,
-          layer = "back", color = { 0.1, 0.02, 0.18 } },
-        { style = "corruption", file = "dd-glow.tga", n = 4, rate = 1.4, burst = 1, life = 1.0, w = 0.1, h = 0.1,
-          alpha = 0.55, at = "end", vx = 0.3, vy = 0.3, sway = 0.1, color = { 0.55, 0.25, 1 } },
+        {
+            style = "corruption",
+            file = "dd-glow.tga",
+            n = 8,
+            rate = 2.2,
+            burst = 3,
+            life = 1.1,
+            w = 0.32,
+            h = 0.32,
+            alpha = 0.75,
+            blend = "BLEND",
+            at = "end",
+            vx = 0.35,
+            vy = 0.12,
+            vyr = 0.25,
+            sway = 0.1,
+            grow = 0.9,
+            layer = "back",
+            color = { 0.1, 0.02, 0.18 },
+        },
+        {
+            style = "corruption",
+            file = "dd-glow.tga",
+            n = 4,
+            rate = 1.4,
+            burst = 1,
+            life = 1.0,
+            w = 0.1,
+            h = 0.1,
+            alpha = 0.55,
+            at = "end",
+            vx = 0.3,
+            vy = 0.3,
+            sway = 0.1,
+            color = { 0.55, 0.25, 1 },
+        },
         -- grip: void smoke puffs off the portrait as it squeezes, a few motes rise
-        { style = "grip", file = "dd-glow.tga", n = 8, rate = 1, burst = 5, delay = 0.06, life = 0.7, w = 0.5, h = 0.5,
-          alpha = 0.85, blend = "BLEND", at = "portrait", r = 0.5, radial = 1.0, grow = 0.9, layer = "back",
-          color = { 0.18, 0.04, 0.3 } },
-        { style = "grip", file = "dd-glow.tga", n = 4, rate = 1.2, burst = 1, life = 1.2, w = 0.12, h = 0.12,
-          alpha = 0.5, at = "portrait", r = 0.55, arc = { 0.15 * pi, 0.85 * pi }, vy = 0.35, sway = 0.12,
-          color = { 0.45, 0.15, 0.9 } },
+        {
+            style = "grip",
+            file = "dd-glow.tga",
+            n = 8,
+            rate = 1,
+            burst = 5,
+            delay = 0.06,
+            life = 0.7,
+            w = 0.5,
+            h = 0.5,
+            alpha = 0.85,
+            blend = "BLEND",
+            at = "portrait",
+            r = 0.5,
+            radial = 1.0,
+            grow = 0.9,
+            layer = "back",
+            color = { 0.18, 0.04, 0.3 },
+        },
+        {
+            style = "grip",
+            file = "dd-glow.tga",
+            n = 4,
+            rate = 1.2,
+            burst = 1,
+            life = 1.2,
+            w = 0.12,
+            h = 0.12,
+            alpha = 0.5,
+            at = "portrait",
+            r = 0.55,
+            arc = { 0.15 * pi, 0.85 * pi },
+            vy = 0.35,
+            sway = 0.12,
+            color = { 0.45, 0.15, 0.9 },
+        },
         -- tentacles (0.6)
-        { style = "tentacles", file = "dd-glow.tga", n = 10, rate = 4, burst = 3, life = 1.5, w = 0.45, h = 0.45,
-          alpha = 0.6, blend = "BLEND", at = "top", y0 = -0.05, vy = 0.45, sway = 0.08, grow = 0.8, layer = "back",
-          color = { 0.08, 0.0, 0.15 } },
-        { style = "tentacles", file = "dd-glow.tga", n = 5, rate = 1.5, burst = 1, life = 1.4, w = 0.12, h = 0.12,
-          alpha = 0.5, at = "top", y0 = 0.1, vy = 0.35, sway = 0.12, color = { 0.45, 0.15, 0.9 } },
+        {
+            style = "tentacles",
+            file = "dd-glow.tga",
+            n = 10,
+            rate = 4,
+            burst = 3,
+            life = 1.5,
+            w = 0.45,
+            h = 0.45,
+            alpha = 0.6,
+            blend = "BLEND",
+            at = "top",
+            y0 = -0.05,
+            vy = 0.45,
+            sway = 0.08,
+            grow = 0.8,
+            layer = "back",
+            color = { 0.08, 0.0, 0.15 },
+        },
+        {
+            style = "tentacles",
+            file = "dd-glow.tga",
+            n = 5,
+            rate = 1.5,
+            burst = 1,
+            life = 1.4,
+            w = 0.12,
+            h = 0.12,
+            alpha = 0.5,
+            at = "top",
+            y0 = 0.1,
+            vy = 0.35,
+            sway = 0.12,
+            color = { 0.45, 0.15, 0.9 },
+        },
     },
 })
 
@@ -793,7 +1302,9 @@ end
 -- the missile's head position and heading at effect age `age`; nil before it launches or after it lands
 local function missile(s, age, P)
     local u = age / ARRIVE
-    if u < 0 or u > 1 then return end
+    if u < 0 or u > 1 then
+        return
+    end
     u = u ^ 1.6 -- accelerating into the portrait
     local m, v = MISSILE, 1 - u
     -- mirrored, then turned about the portrait's centre (0.5, -0.5)
@@ -808,8 +1319,13 @@ end
 local ARCANE = { 0.85, 0.6, 1 } -- the light's tint: pink-violet, not electric blue
 
 school({
-    bit = 64, key = "arcane", color = { 0.8, 0.55, 1 }, glow = { 0.62, 0.36, 1 }, rimColor = { 0.95, 0.62, 1 },
-    dark = { 0.1, 0.03, 0.18 }, tempo = 2,
+    bit = 64,
+    key = "arcane",
+    color = { 0.8, 0.55, 1 },
+    glow = { 0.62, 0.36, 1 },
+    rimColor = { 0.95, 0.62, 1 },
+    dark = { 0.1, 0.03, 0.18 },
+    tempo = 2,
     Build = function(s)
         s.under = tex(art, M .. "dd-bolt.tga", "BLEND", false, "OVERLAY", 1) -- dark underlay: reads on snow
         s.missile = tex(art, M .. "dd-bolt.tga", "ADD", false, "OVERLAY", 2)
@@ -819,10 +1335,14 @@ school({
         s.core = tex(pf, M .. "dd-glow.tga", "ADD", true)
         s.blink = tex(bfc, M .. "dd-blink.png", "ADD", false, "OVERLAY")
     end,
-    pulse = function(s, clock) return 0.82 + 0.18 * sin(clock * 2 * pi * 1.1) end, -- breathes, never stutters
+    pulse = function(s, clock)
+        return 0.82 + 0.18 * sin(clock * 2 * pi * 1.1)
+    end, -- breathes, never stutters
     OnHit = missileTurn,
     Draw = function(s, I, F, age, clock, P, B)
-        if not s.mir then missileTurn(s) end
+        if not s.mir then
+            missileTurn(s)
+        end
         local k = 0.82 + 0.18 * sin(clock * 2 * pi * 1.1)
         local x, y, ang = missile(s, age, P)
         if x then
@@ -832,7 +1352,8 @@ school({
             fx.along(s.missile, x, y, ang, P * 0.28, P * 1.12, 0.84) -- dd-bolt is 1:4: keep its head round
             show(s.missile, a, ARCANE[1], ARCANE[2], ARCANE[3])
         else
-            s.missile:Hide(); s.under:Hide()
+            s.missile:Hide()
+            s.under:Hide()
         end
         -- impact: light closes in from the rim onto the face (it gets there as the missile does), then the face flares
         local hit = age - ARRIVE
@@ -848,7 +1369,8 @@ school({
             centre(s.shock, pf, "CENTER", 0, 0, size)
             show(s.shock, 0.95 * ra, ARCANE[1], ARCANE[2], ARCANE[3])
         else
-            s.shock:Hide(); s.shockDark:Hide()
+            s.shock:Hide()
+            s.shockDark:Hide()
         end
         -- the bar flash: one pulse as the damage arrives, decaying like the hit tick (Bar flash option)
         s.blink:ClearAllPoints()
@@ -859,12 +1381,41 @@ school({
     end,
     emit = {
         -- the strike: motes are flung off the portrait, away from the bars
-        { file = "dd-flare.tga", n = 10, rate = 0, burst = 6, delay = ARRIVE, life = 0.5, w = 0.12, h = 0.12,
-          alpha = 0.95, at = "portrait", r = 0.45, arc = { 0.4 * pi, 1.6 * pi }, radial = 1.6, spin = 3,
-          env = "fade", color = { 0.9, 0.62, 1 } },
-        { file = "dd-glow.tga", n = 8, rate = 0, burst = 6, delay = ARRIVE, life = 0.6, w = 0.14, h = 0.14,
-          alpha = 0.9, at = "portrait", r = 0.4, arc = { 0.35 * pi, 1.65 * pi }, radial = 1.0, env = "fade",
-          color = { 0.85, 0.5, 1 } },
+        {
+            file = "dd-flare.tga",
+            n = 10,
+            rate = 0,
+            burst = 6,
+            delay = ARRIVE,
+            life = 0.5,
+            w = 0.12,
+            h = 0.12,
+            alpha = 0.95,
+            at = "portrait",
+            r = 0.45,
+            arc = { 0.4 * pi, 1.6 * pi },
+            radial = 1.6,
+            spin = 3,
+            env = "fade",
+            color = { 0.9, 0.62, 1 },
+        },
+        {
+            file = "dd-glow.tga",
+            n = 8,
+            rate = 0,
+            burst = 6,
+            delay = ARRIVE,
+            life = 0.6,
+            w = 0.14,
+            h = 0.14,
+            alpha = 0.9,
+            at = "portrait",
+            r = 0.4,
+            arc = { 0.35 * pi, 1.65 * pi },
+            radial = 1.0,
+            env = "fade",
+            color = { 0.85, 0.5, 1 },
+        },
     },
 })
 
@@ -873,7 +1424,9 @@ for _, s in ipairs(SCHOOLS) do
     s.heat, s.last, s.flashAt, s.bigAt, s.amp, s.alive, s.beat, s.preHeat = 0, -99, -99, -99, 0, 0, 0, 0
     s.own = {}
     fx.collect = s.own
-    if s.Build then s:Build() end
+    if s.Build then
+        s:Build()
+    end
     fx.collect = nil
     s.tick = tex(bfc, M .. "dd-tick.png", "ADD", false, "OVERLAY")
     s.big = tex(pf, M .. "dd-ring.tga", "ADD", false, "OVERLAY")

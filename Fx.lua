@@ -24,7 +24,9 @@ fx.M = M
 local floor, min, max, sin, cos, exp, sqrt, random, pi, atan2 =
     math.floor, math.min, math.max, math.sin, math.cos, math.exp, math.sqrt, math.random, math.pi, math.atan2
 
-local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
+local function secret(v)
+    return issecretvalue ~= nil and issecretvalue(v)
+end
 fx.secret = secret
 
 -- Baked-in look (the old "Bold" edge style): glow alpha, particle rate and size multipliers.
@@ -67,9 +69,13 @@ maskIn:SetSize(32, 32)
 local shapeNow = ROUND
 local function setShape(shape)
     local file = SHAPE_MASK[shape] or ROUND
-    if file == shapeNow then return end
+    if file == shapeNow then
+        return
+    end
     shapeNow = file
-    for _, m in ipairs({ mask, maskIn }) do m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") end
+    for _, m in ipairs({ mask, maskIn }) do
+        m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+    end
 end
 -- The level badge sits on the portrait's lower left, over the ring and (on Blizzard's frame) into the face window.
 -- Everything in front (pf, art) is masked off it, so the badge reads as in front of the effects. dd-badgehole.tga
@@ -86,7 +92,9 @@ local badgePf, badgeArt = badgeMask(pf), badgeMask(art)
 -- no badge would mask out everything)
 local badged, badgeOn = {}, true
 local function maskBadge(t, m)
-    if badgeOn then t:AddMaskTexture(m) end
+    if badgeOn then
+        t:AddMaskTexture(m)
+    end
     badged[#badged + 1] = { t, m }
 end
 -- Everything behind the frame (back, backClip) is masked off the bars. The frame art hides it on Blizzard's frame,
@@ -111,19 +119,43 @@ fx.bfc = bfc
 
 -- Sizes from resolve() (logic/Layout.lua says what each is), all in our own units. Never measure bc/bf/fill: the
 -- fill's rect follows your (secret) health, so anything anchored to it measures as a secret number.
-local geo = { P = 0, B = 0, W = 0, A = 0, H = 0, bt = 0, bb = 0, mb = 0, tt = 0, inner = 0.8, face = 0.8, vineIn = 0,
-    bx = -0.34, by = -0.35, br = 0.18, badgeFrom = "assumed", profile = "easyframes", provisional = false }
+local geo = {
+    P = 0,
+    B = 0,
+    W = 0,
+    A = 0,
+    H = 0,
+    bt = 0,
+    bb = 0,
+    mb = 0,
+    tt = 0,
+    inner = 0.8,
+    face = 0.8,
+    vineIn = 0,
+    bx = -0.34,
+    by = -0.35,
+    br = 0.18,
+    badgeFrom = "assumed",
+    profile = "easyframes",
+    provisional = false,
+}
 fx.geo = geo
 fx.fill = fallbackFill
 fx.target = nil
 
 -- Textures that show the frame's silhouette (halo, rim, shade): their file follows the profile.
 local silTex, silSuffix = {}, ""
-local function silFile(base) return M .. base .. silSuffix .. ".tga" end
+local function silFile(base)
+    return M .. base .. silSuffix .. ".tga"
+end
 local function setSilhouette(suffix)
-    if suffix == silSuffix then return end
+    if suffix == silSuffix then
+        return
+    end
     silSuffix = suffix
-    for _, e in ipairs(silTex) do e.t:SetTexture(silFile(e.base)) end
+    for _, e in ipairs(silTex) do
+        e.t:SetTexture(silFile(e.base))
+    end
 end
 
 function fx.placeBadge()
@@ -131,10 +163,16 @@ function fx.placeBadge()
     if want ~= badgeOn then
         badgeOn = want
         for _, e in ipairs(badged) do
-            if want then e[1]:AddMaskTexture(e[2]) else e[1]:RemoveMaskTexture(e[2]) end
+            if want then
+                e[1]:AddMaskTexture(e[2])
+            else
+                e[1]:RemoveMaskTexture(e[2])
+            end
         end
     end
-    if not want then return end
+    if not want then
+        return
+    end
     local P = geo.P
     local q = BADGE_Q * geo.br * P
     for _, m in ipairs({ badgePf, badgeArt }) do
@@ -150,25 +188,40 @@ end
 local PALE = 0.65
 function fx.isPale(desc)
     local h = desc.health
-    if not h then return false end
+    if not h then
+        return false
+    end
     local r, g, b = frames.call(h.bar, "GetStatusBarColor")
     local vr, vg, vb = frames.call(h.fill, "GetVertexColor")
-    local known = type(r) == "number" and type(g) == "number" and type(b) == "number"
+    local known = type(r) == "number"
+        and type(g) == "number"
+        and type(b) == "number"
         and not (secret(r) or secret(g) or secret(b))
-    if known and type(vr) == "number" and type(vg) == "number" and type(vb) == "number"
-        and not (secret(vr) or secret(vg) or secret(vb)) then
+    if
+        known
+        and type(vr) == "number"
+        and type(vg) == "number"
+        and type(vb) == "number"
+        and not (secret(vr) or secret(vg) or secret(vb))
+    then
         r, g, b = r * vr, g * vg, b * vb
     end
-    if known then return 0.2126 * r + 0.7152 * g + 0.0722 * b > PALE end
+    if known then
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b > PALE
+    end
     return desc.pale == true
 end
 
 -- Lay the holders over a frame descriptor (Frames.lua). Only anchors and copies numbers: Frames.lua measured them.
 function fx.resolve(desc)
-    if not (desc and desc.frame) then return false end
+    if not (desc and desc.frame) then
+        return false
+    end
     local f = desc.frame
     fx.target, fx.desc = f, desc
-    for k, v in pairs(desc.geo) do geo[k] = v end
+    for k, v in pairs(desc.geo) do
+        geo[k] = v
+    end
     local P = geo.P
     local p = desc.portrait
     -- no portrait at all (EnhanceQoL, FlareUI's modern look): pf is only the origin of art coords, at the frame's left
@@ -176,7 +229,9 @@ function fx.resolve(desc)
     geo.noPortrait = p == nil
     -- tall bars (EllesmereUI's 46 of 52): decorative sizes stop growing at 0.45 P; clipping keeps the real B
     geo.Bd = min(geo.B, 0.45 * P)
-    pf:ClearAllPoints(); bc:ClearAllPoints(); bf:ClearAllPoints()
+    pf:ClearAllPoints()
+    bc:ClearAllPoints()
+    bf:ClearAllPoints()
     if geo.stand then -- no measurable portrait: a stand-in square at the frame's left end
         pf:SetPoint("LEFT", f, "LEFT", 0, 0)
         pf:SetSize(P, P)
@@ -221,7 +276,9 @@ function fx.resolve(desc)
         bfc:SetPoint("TOPLEFT", bc, "TOPLEFT", 0, geo.B)
         bfc:SetPoint("BOTTOMRIGHT", fx.fill, "BOTTOMRIGHT", 0, -geo.B) -- secret width from here on: never read it
     end
-    for _, holder in ipairs({ bc, bf, bfc }) do holder:SetShown(not geo.vertical) end
+    for _, holder in ipairs({ bc, bf, bfc }) do
+        holder:SetShown(not geo.vertical)
+    end
     fx.pale = fx.isPale(desc)
     art:ClearAllPoints()
     art:SetPoint("TOPLEFT", pf, "TOPLEFT", 0, 0)
@@ -268,8 +325,14 @@ end
 -- its children over anything there (0.8.1 chased its level every frame; effects still ended up behind it). A higher
 -- strata wins whatever the levels do, and the low levels keep us under the game's windows that share it.
 local NEXT_STRATA = {
-    BACKGROUND = "LOW", LOW = "MEDIUM", MEDIUM = "HIGH", HIGH = "DIALOG", DIALOG = "FULLSCREEN",
-    FULLSCREEN = "FULLSCREEN_DIALOG", FULLSCREEN_DIALOG = "TOOLTIP", TOOLTIP = "TOOLTIP",
+    BACKGROUND = "LOW",
+    LOW = "MEDIUM",
+    MEDIUM = "HIGH",
+    HIGH = "DIALOG",
+    DIALOG = "FULLSCREEN",
+    FULLSCREEN = "FULLSCREEN_DIALOG",
+    FULLSCREEN_DIALOG = "TOOLTIP",
+    TOOLTIP = "TOOLTIP",
 }
 local LEVELS = { root = 0, bar = 1, barFree = 2, pf = 3, art = 4 }
 local laid = { strata = nil, ours = nil }
@@ -285,12 +348,16 @@ local function topLevel(f, strata)
         for i = 1, select("#", ...) do
             local c = select(i, ...)
             seen = seen + 1
-            if seen > MAX_WALK then return end
+            if seen > MAX_WALK then
+                return
+            end
             local st, lv = frames.call(c, "GetFrameStrata"), frames.call(c, "GetFrameLevel")
             if not secret(st) and st == strata and not secret(lv) and type(lv) == "number" and lv > top then
                 top = lv
             end
-            if depth < 4 then walk(depth + 1, frames.call(c, "GetChildren")) end
+            if depth < 4 then
+                walk(depth + 1, frames.call(c, "GetChildren"))
+            end
         end
     end
     walk(0, f)
@@ -301,13 +368,19 @@ fx.topLevel = topLevel
 -- The driver calls this every frame while an effect plays; it only re-applies when the frame's strata has moved.
 function fx.layer(force)
     local f = fx.target
-    if not f then return end
+    if not f then
+        return
+    end
     local strata = f:GetFrameStrata()
     if secret(strata) or type(strata) ~= "string" then -- unreadable: keep what we have, else assume LOW
-        if laid.ours then return end
+        if laid.ours then
+            return
+        end
         strata = "LOW"
     end
-    if not force and strata == laid.strata then return end
+    if not force and strata == laid.strata then
+        return
+    end
     local same = fx.desc and fx.desc.layer == "same"
     local ours = same and strata or NEXT_STRATA[strata] or "MEDIUM"
     local base = same and min(9990, topLevel(f, strata) + 1) or 0
@@ -324,7 +397,9 @@ function fx.layer(force)
 end
 
 -- A region's rect in UIParent units (y up), or nil when any of it can't be read (unlaid, secret).
-function fx.uiRect(o) return ns.frames.rect(o) end
+function fx.uiRect(o)
+    return ns.frames.rect(o)
+end
 
 -- The frame's visible art (portrait and bars) in UIParent units, with p = the portrait's size; nil when unreadable.
 -- For placing our own panels beside it. Without a portrait, the whole frame.
@@ -332,32 +407,64 @@ function fx.artRect()
     local box = fx.uiRect(fx.portrait)
     if not box then
         box = fx.uiRect(fx.target)
-        if box then box.p = box.t - box.b end
+        if box then
+            box.p = box.t - box.b
+        end
         return box
     end
     box.p = box.t - box.b
     local bar = fx.uiRect(fx.barBox)
-    if bar then box.l, box.r, box.b = min(box.l, bar.l), max(box.r, bar.r), min(box.b, bar.b) end
+    if bar then
+        box.l, box.r, box.b = min(box.l, bar.l), max(box.r, bar.r), min(box.b, bar.b)
+    end
     return box
 end
 
 -- `/dd geo`: which look and what was measured, in P (the badge from the portrait's centre, y up)
 function fx.describeGeo()
     local P = geo.P
-    local function u(v) return P > 0 and string.format("%.2f", v / P) or "-" end
-    return string.format("%s, P %.1f, window %.2f, top %s, bar %s-%s, mana bottom %s, bar end %s, "
-        .. "badge %.2f,%.2f r%.2f (%s), %s, bar from %s%s", geo.profile, P, geo.inner, u(geo.tt), u(geo.bt),
-        u(geo.bb), u(geo.mb), u(geo.A), geo.bx, geo.by, geo.br, geo.badgeFrom, tostring(geo.provider),
-        tostring(geo.from), geo.provisional and ", not laid out yet" or "")
+    local function u(v)
+        return P > 0 and string.format("%.2f", v / P) or "-"
+    end
+    return string.format(
+        "%s, P %.1f, window %.2f, top %s, bar %s-%s, mana bottom %s, bar end %s, "
+            .. "badge %.2f,%.2f r%.2f (%s), %s, bar from %s%s",
+        geo.profile,
+        P,
+        geo.inner,
+        u(geo.tt),
+        u(geo.bt),
+        u(geo.bb),
+        u(geo.mb),
+        u(geo.A),
+        geo.bx,
+        geo.by,
+        geo.br,
+        geo.badgeFrom,
+        tostring(geo.provider),
+        tostring(geo.from),
+        geo.provisional and ", not laid out yet" or ""
+    )
 end
 
 -- `/dd layers`: what the frame and our holders are on, for a bug report
 function fx.describeLayers()
     local f, bar = fx.target, fx.bar
-    local function lvl(fr) return fr and tostring(fr:GetFrameLevel()) or "-" end
-    return string.format("frame %s %s/%s, bar %s; ours %s, bar fx %s/%s, front %s/%s",
-        f and tostring(f:GetName()) or "none", f and tostring(f:GetFrameStrata()) or "-", lvl(f), lvl(bar),
-        tostring(root:GetFrameStrata()), lvl(bc), lvl(bf), lvl(pf), lvl(art))
+    local function lvl(fr)
+        return fr and tostring(fr:GetFrameLevel()) or "-"
+    end
+    return string.format(
+        "frame %s %s/%s, bar %s; ours %s, bar fx %s/%s, front %s/%s",
+        f and tostring(f:GetName()) or "none",
+        f and tostring(f:GetFrameStrata()) or "-",
+        lvl(f),
+        lvl(bar),
+        tostring(root:GetFrameStrata()),
+        lvl(bc),
+        lvl(bf),
+        lvl(pf),
+        lvl(art)
+    )
 end
 
 -- Texture helpers ---------------------------------------------------------------------------------------------
@@ -371,11 +478,23 @@ local function tex(parent, file, blend, masked, layer, sub)
     local t = parent:CreateTexture(nil, layer or "ARTWORK", nil, sub or 0)
     t:SetTexture(file)
     t:SetBlendMode(blend or "ADD")
-    if masked then t:AddMaskTexture(masked == "inner" and maskIn or mask) end
-    if parent == back then t:AddMaskTexture(holeBack) elseif parent == backClip then t:AddMaskTexture(holeClip) end
-    if parent == pf then maskBadge(t, badgePf) elseif parent == art then maskBadge(t, badgeArt) end
+    if masked then
+        t:AddMaskTexture(masked == "inner" and maskIn or mask)
+    end
+    if parent == back then
+        t:AddMaskTexture(holeBack)
+    elseif parent == backClip then
+        t:AddMaskTexture(holeClip)
+    end
+    if parent == pf then
+        maskBadge(t, badgePf)
+    elseif parent == art then
+        maskBadge(t, badgeArt)
+    end
     t:Hide()
-    if fx.collect then fx.collect[#fx.collect + 1] = t end
+    if fx.collect then
+        fx.collect[#fx.collect + 1] = t
+    end
     return t
 end
 fx.tex = tex
@@ -387,7 +506,9 @@ function fx.tile(file, blend, parent, layer)
     t:SetBlendMode(blend)
     t:SetAllPoints(parent or bc)
     t:Hide()
-    if fx.collect then fx.collect[#fx.collect + 1] = t end
+    if fx.collect then
+        fx.collect[#fx.collect + 1] = t
+    end
     return t
 end
 
@@ -411,8 +532,13 @@ end
 fx.gain = 1 -- strength; set per frame by the driver
 local function show(t, a, r, g, b)
     a = a * fx.gain
-    if a <= 0.005 then t:Hide() return end
-    if r then t:SetVertexColor(r, g, b) end
+    if a <= 0.005 then
+        t:Hide()
+        return
+    end
+    if r then
+        t:SetVertexColor(r, g, b)
+    end
     t:SetAlpha(min(1, a))
     t:Show()
 end
@@ -444,22 +570,33 @@ function fx.along(t, x, y, ang, w, h, head)
     t:SetRotation(ang + pi / 2)
 end
 
-function fx.lin(age, dur) return age < dur and 1 - age / dur or 0 end
-function fx.pop(age, dur) return (age >= 0 and age < dur) and sin(age / dur * pi) or 0 end
-function fx.easeOut(x) x = min(1, max(0, x)) return 1 - (1 - x) * (1 - x) end
+function fx.lin(age, dur)
+    return age < dur and 1 - age / dur or 0
+end
+function fx.pop(age, dur)
+    return (age >= 0 and age < dur) and sin(age / dur * pi) or 0
+end
+function fx.easeOut(x)
+    x = min(1, max(0, x))
+    return 1 - (1 - x) * (1 - x)
+end
 
 -- Outline of the frame art, in art coords (x right, y up, 0 = art top): the portrait disc, the frame's upper edge
 -- (the name box on Blizzard's frame, else the health bar's top) and its lower edge (the mana bar's bottom).
 local function topY(x)
     local r, y = geo.P / 2, -geo.tt
     local dx = x - r
-    if dx > -r and dx < r and not geo.noPortrait then y = max(y, -r + sqrt(r * r - dx * dx)) end
+    if dx > -r and dx < r and not geo.noPortrait then
+        y = max(y, -r + sqrt(r * r - dx * dx))
+    end
     return y
 end
 local function botY(x)
     local r, y = geo.P / 2, -geo.mb
     local dx = x - r
-    if dx > -r and dx < r and not geo.noPortrait then y = min(y, -r - sqrt(r * r - dx * dx)) end
+    if dx > -r and dx < r and not geo.noPortrait then
+        y = min(y, -r - sqrt(r * r - dx * dx))
+    end
     return y
 end
 fx.topY, fx.botY = topY, botY
@@ -474,7 +611,9 @@ function fx.buildHalo(s)
     silTex[#silTex + 1] = { t = s.halo, base = "dd-halo" }
     silTex[#silTex + 1] = { t = s.rim, base = "dd-rim" }
     silTex[#silTex + 1] = { t = s.halod, base = "dd-halo" }
-    for _, t in ipairs({ s.halo, s.rim, s.halod }) do t:SetAllPoints(back) end
+    for _, t in ipairs({ s.halo, s.rim, s.halod }) do
+        t:SetAllPoints(back)
+    end
 end
 
 -- The darkness under things has one strength, however many hits are stacked: a single hit's (its linger, I, starts at
@@ -501,7 +640,11 @@ function fx.drawHalo(s, I, F, k, under)
     end
 end
 
-function fx.hideHalo(s) s.halo:Hide(); s.rim:Hide(); s.halod:Hide() end
+function fx.hideHalo(s)
+    s.halo:Hide()
+    s.rim:Hide()
+    s.halod:Hide()
+end
 
 -- The shade: one soft dark silhouette under everything, so effects keep their contrast on busy or bright ground.
 local shade = tex(back, silFile("dd-shade"), "BLEND", false, "BACKGROUND", -8)
@@ -526,7 +669,10 @@ barShade:Hide()
 local BAR_SHADE, BAR_TINT = 0.45, 0.35
 -- level: the landed hit flash (0..1); glow: that school's colour
 function fx.drawBarShade(level, glow)
-    if not fx.pale or level <= 0.02 or not glow then barShade:Hide() return end
+    if not fx.pale or level <= 0.02 or not glow then
+        barShade:Hide()
+        return
+    end
     barShade:SetVertexColor(glow[1] * BAR_TINT, glow[2] * BAR_TINT, glow[3] * BAR_TINT)
     barShade:SetAlpha(min(1, BAR_SHADE * level))
     barShade:Show()
@@ -535,7 +681,9 @@ fx.shadeGain = 1 -- the Shade intensity setting; set by the driver
 
 local function ease(v, goal, k)
     v = v + (goal - v) * k
-    if v - goal < 0.005 and goal - v < 0.005 then return goal end
+    if v - goal < 0.005 and goal - v < 0.005 then
+        return goal
+    end
     return v
 end
 
@@ -549,13 +697,22 @@ end
 -- tint: the leading school's dark colour (umber, navy, violet: not grey soot), nil = black
 function fx.drawShade(target, dt, tint)
     local r, g, b = 0, 0, 0
-    if tint then r, g, b = tint[1], tint[2], tint[3] end
-    if shadeLevel == 0 then sr, sg, sb = r, g, b end
+    if tint then
+        r, g, b = tint[1], tint[2], tint[3]
+    end
+    if shadeLevel == 0 then
+        sr, sg, sb = r, g, b
+    end
     -- quick in, a little slower out (no blink between hits), but never trailing far behind the glow
     local rate = target > shadeLevel and 20 or 9
     shadeLevel = ease(shadeLevel, target, min(1, dt * rate))
-    if target == 0 and shadeLevel < 0.01 then shadeLevel = 0 end
-    if shadeLevel == 0 then shade:Hide() return end
+    if target == 0 and shadeLevel < 0.01 then
+        shadeLevel = 0
+    end
+    if shadeLevel == 0 then
+        shade:Hide()
+        return
+    end
     local k = min(1, dt * 12)
     sr, sg, sb = ease(sr, r, k), ease(sg, g, k), ease(sb, b, k)
     paintShade()
@@ -563,7 +720,9 @@ end
 
 -- nothing left to animate: gone, or (resting = Always on) fully in and back to black
 function fx.shadeSettled(resting)
-    if resting then return shadeLevel == 1 and sr == 0 and sg == 0 and sb == 0 end
+    if resting then
+        return shadeLevel == 1 and sr == 0 and sg == 0 and sb == 0
+    end
     return shadeLevel == 0
 end
 -- Always on, between hits: no animation, just there
@@ -571,7 +730,11 @@ function fx.restShade()
     shadeLevel, sr, sg, sb = 1, 0, 0, 0
     paintShade()
 end
-function fx.hideShade() shade:Hide(); barShade:Hide(); shadeLevel, sr, sg, sb = 0, 0, 0, 0 end
+function fx.hideShade()
+    shade:Hide()
+    barShade:Hide()
+    shadeLevel, sr, sg, sb = 0, 0, 0, 0
+end
 
 -- Particles ---------------------------------------------------------------------------------------------------
 -- An emitter is a table; sizes and speeds are in portrait units (P), y up:
@@ -596,10 +759,16 @@ function fx.buildEmitters(s, emit)
     for ei, e in ipairs(s.emit) do
         e.idx, s.acc[ei] = ei, 0
         local parent, layer = art, "OVERLAY"
-        if e.layer == "back" then parent, layer = back, "ARTWORK" end
+        if e.layer == "back" then
+            parent, layer = back, "ARTWORK"
+        end
         for _ = 1, e.n do
             local t = parent:CreateTexture(nil, layer)
-            if parent == back then t:AddMaskTexture(holeBack) else maskBadge(t, badgeArt) end
+            if parent == back then
+                t:AddMaskTexture(holeBack)
+            else
+                maskBadge(t, badgeArt)
+            end
             t:SetTexture(M .. e.file)
             t:SetBlendMode(e.blend or "ADD")
             t:Hide()
@@ -609,8 +778,14 @@ function fx.buildEmitters(s, emit)
 end
 
 function fx.hideParticles(s)
-    for _, p in ipairs(s.parts) do p.t:Hide(); p.age = p.life end
-    for ei in ipairs(s.acc) do s.acc[ei] = 0; s.pend[ei] = nil end
+    for _, p in ipairs(s.parts) do
+        p.t:Hide()
+        p.age = p.life
+    end
+    for ei in ipairs(s.acc) do
+        s.acc[ei] = 0
+        s.pend[ei] = nil
+    end
     s.alive = 0
 end
 
@@ -619,8 +794,10 @@ local function spawn(p, e, P, A)
     local x, y
     if at == "rim" then
         local u = random()
-        if u < 0.55 then at = "top"
-        elseif u < 0.8 then at = "bottom"
+        if u < 0.55 then
+            at = "top"
+        elseif u < 0.8 then
+            at = "bottom"
         elseif u < 0.9 then -- left of the portrait
             local a = pi * (0.6 + 0.8 * random())
             x, y = P / 2 + cos(a) * P / 2, -P / 2 + sin(a) * P / 2
@@ -632,9 +809,11 @@ local function spawn(p, e, P, A)
         x, y = A, -(geo.tt + (geo.mb - geo.tt) * random())
     end
     if at == "top" then
-        x = A * (0.03 + 0.94 * random()); y = topY(x)
+        x = A * (0.03 + 0.94 * random())
+        y = topY(x)
     elseif at == "bottom" then
-        x = P * 0.5 + (A - P * 0.5) * (0.04 + 0.92 * random()); y = botY(x)
+        x = P * 0.5 + (A - P * 0.5) * (0.04 + 0.92 * random())
+        y = botY(x)
     elseif at == "portrait" or at == "orbit" then
         local arc = e.arc
         local a = arc and (arc[1] + (arc[2] - arc[1]) * random()) or 2 * pi * random()
@@ -650,7 +829,9 @@ local function spawn(p, e, P, A)
         p.vx, p.vy = p.vx + cos(p.ph) * v, p.vy + sin(p.ph) * v
     end
     p.sc = 0.7 + 0.6 * random()
-    if e.at ~= "orbit" and e.at ~= "portrait" then p.ph = random() * 2 * pi end
+    if e.at ~= "orbit" and e.at ~= "portrait" then
+        p.ph = random() * 2 * pi
+    end
     p.spin = (e.spin or 0) + (e.spinr or 0) * (2 * random() - 1)
     p.age = 0
     if e.hang then
@@ -668,8 +849,12 @@ end
 local function envelope(p, k, age)
     local e = p.e
     local env = e.env
-    if env == "fade" then return min(1, age / 0.05) * (1 - k) end
-    if env == "flash" then return k < 0.15 and k / 0.15 or (1 - k) / 0.85 end
+    if env == "fade" then
+        return min(1, age / 0.05) * (1 - k)
+    end
+    if env == "flash" then
+        return k < 0.15 and k / 0.15 or (1 - k) / 0.85
+    end
     if env == "drip" then -- in as it swells; the fade follows the fall, since every drop hangs its own while
         local fall = age - p.hang
         return min(1, age / 0.18) * (fall <= e.full and 1 or max(0, (e.gone - fall) / (e.gone - e.full)))
@@ -686,12 +871,18 @@ function fx.drawParticles(s, I, dt, style)
             and (e.variant == nil or e.variant == s.variant)
         local add = 0
         if s.burst then
-            if e.delay then s.pend[ei] = e.delay else add = e.burst or 0 end
+            if e.delay then
+                s.pend[ei] = e.delay
+            else
+                add = e.burst or 0
+            end
         end
         local wait = s.pend[ei]
         if wait then
             wait = wait - dt
-            if wait <= 0 then add, wait = add + (e.burst or 0), nil end
+            if wait <= 0 then
+                add, wait = add + (e.burst or 0), nil
+            end
             s.pend[ei] = wait
         end
         s.acc[ei] = on and min(e.n, s.acc[ei] + dt * e.rate * LOOK.rate * I + add) or 0
@@ -718,7 +909,9 @@ function fx.drawParticles(s, I, dt, style)
                 x = p.x + p.vx * age * P
                 y = p.y + p.vy * age * P - 0.5 * (e.grav or 0) * P * age * age
             end
-            if e.sway then x = x + P * e.sway * sin(p.ph + age * (e.swayHz or 3)) end
+            if e.sway then
+                x = x + P * e.sway * sin(p.ph + age * (e.swayHz or 3))
+            end
             local sz = P * p.sc * LOOK.size * (1 + (e.grow or 0) * k)
             if e.hang then -- swell with the tip held at the spawn point, then fall: never above it
                 sz = sz * (0.4 + 0.6 * min(1, age / p.hang))

@@ -17,12 +17,16 @@ local max, min = math.max, math.min
 local BADGE_ART = 0.78
 layout.BADGE_ART = BADGE_ART
 function layout.badge(badge, portrait, P)
-    if not (badge and portrait and P and P > 0) then return end
+    if not (badge and portrait and P and P > 0) then
+        return
+    end
     local cx, cy = (badge.l + badge.r) / 2, (badge.t + badge.b) / 2
     local px, py = (portrait.l + portrait.r) / 2, (portrait.t + portrait.b) / 2
     local x, y = (cx - px) / P, (cy - py) / P
     local r = min(badge.r - badge.l, badge.t - badge.b) / 2 / P * BADGE_ART
-    if x * x + y * y > 1 or r < 0.05 or r > 0.5 then return end
+    if x * x + y * y > 1 or r < 0.05 or r > 0.5 then
+        return
+    end
     return x, y, r
 end
 
@@ -43,7 +47,9 @@ function layout.geo(i)
         local fh = f and (f.t - f.b)
         g.P = max(20, fh or 40)
         g.stand = g.P
-        if f then l, top, pr = f.l, (f.t + f.b) / 2 + g.P / 2, f.l + g.P end
+        if f then
+            l, top, pr = f.l, (f.t + f.b) / 2 + g.P / 2, f.l + g.P
+        end
     end
     local P = g.P
     local r
@@ -89,7 +95,9 @@ end
 -- or being rescaled while the part itself reads as secret.
 function layout.toShare(part, frame)
     local fw, fh = frame.r - frame.l, frame.t - frame.b
-    if not (fw > 0 and fh > 0) then return end
+    if not (fw > 0 and fh > 0) then
+        return
+    end
     return { (part.l - frame.l) / fw, (frame.t - part.t) / fh, (part.r - part.l) / fw, (part.t - part.b) / fh }
 end
 

@@ -16,32 +16,50 @@ local frames = {}
 ns.frames = frames
 local layout = ns.layout
 
-local function secret(v) return issecretvalue ~= nil and issecretvalue(v) end
+local function secret(v)
+    return issecretvalue ~= nil and issecretvalue(v)
+end
 -- a readable number, or nil (secret, missing)
-local function num(v) if not secret(v) and type(v) == "number" then return v end end
+local function num(v)
+    if not secret(v) and type(v) == "number" then
+        return v
+    end
+end
 
 -- o:method(...), or nil when it has no such method or it raises
 local function call(o, method, ...)
     local fn = type(o) == "table" and o[method]
-    if type(fn) ~= "function" then return end
+    if type(fn) ~= "function" then
+        return
+    end
     local ok, a, b, c, d = pcall(fn, o, ...)
-    if ok then return a, b, c, d end
+    if ok then
+        return a, b, c, d
+    end
 end
 frames.call = call
 
 -- only widgets count: a frame may keep something else under a name we look for
 local function region(v)
-    if type(v) == "table" and type(v.GetObjectType) == "function" then return v end
+    if type(v) == "table" and type(v.GetObjectType) == "function" then
+        return v
+    end
 end
 frames.region = region
 
-local function visible(o) return region(o) ~= nil and call(o, "IsVisible") == true end
-local function shown(o) return region(o) ~= nil and call(o, "IsShown") == true end
+local function visible(o)
+    return region(o) ~= nil and call(o, "IsVisible") == true
+end
+local function shown(o)
+    return region(o) ~= nil and call(o, "IsShown") == true
+end
 frames.visible = visible
 
 local function at(o, path)
     for key in path:gmatch("[^.]+") do
-        if type(o) ~= "table" then return nil end
+        if type(o) ~= "table" then
+            return nil
+        end
         o = o[key]
     end
     return o
@@ -53,15 +71,25 @@ end
 -- without this is the 200% bug.
 function frames.rect(o, ref)
     o = region(o)
-    if not o then return nil, "unlaid" end
-    if call(o, "IsAnchoringSecret") == true then return nil, "secret" end
+    if not o then
+        return nil, "unlaid"
+    end
+    if call(o, "IsAnchoringSecret") == true then
+        return nil, "secret"
+    end
     local s = call(o, "GetEffectiveScale")
-    if s == nil then s = call(region(call(o, "GetParent")), "GetEffectiveScale") end
+    if s == nil then
+        s = call(region(call(o, "GetParent")), "GetEffectiveScale")
+    end
     local u = call(ref or UIParent, "GetEffectiveScale")
     local l, r, t, b = call(o, "GetLeft"), call(o, "GetRight"), call(o, "GetTop"), call(o, "GetBottom")
-    if secret(s) or secret(u) or secret(l) or secret(r) or secret(t) or secret(b) then return nil, "secret" end
+    if secret(s) or secret(u) or secret(l) or secret(r) or secret(t) or secret(b) then
+        return nil, "secret"
+    end
     s, u, l, r, t, b = num(s), num(u), num(l), num(r), num(t), num(b)
-    if not (s and u and u > 0 and l and r and t and b and r > l and t > b) then return nil, "unlaid" end
+    if not (s and u and u > 0 and l and r and t and b and r > l and t > b) then
+        return nil, "unlaid"
+    end
     local k = s / u
     return { l = l * k, r = r * k, t = t * k, b = b * k }
 end
@@ -83,8 +111,15 @@ local rect = frames.rect
 -- badge. EnhanceQoL has no portrait art we can use.
 local LOOKS = {
     easyframes = { inner = 0.8, shape = "circle", badge = { -0.34, -0.35, 0.18 }, sil = "" },
-    blizzard = { inner = 0.87, shape = "blizzplayer", top = 0.11, below = 0.06, vineIn = 0.04,
-        badge = { -0.35, -0.43, 0.25 }, sil = "-b" },
+    blizzard = {
+        inner = 0.87,
+        shape = "blizzplayer",
+        top = 0.11,
+        below = 0.06,
+        vineIn = 0.04,
+        badge = { -0.35, -0.43, 0.25 },
+        sil = "-b",
+    },
     -- "-bar": the band alone (a square portrait flush with the bars, or none)
     ellesmere = { inner = 1, shape = "square", sil = "-bar" },
     ["ellesmere-blizzard"] = { inner = 0.87, shape = "blizzplayer", sil = "-b" },
@@ -101,7 +136,9 @@ frames.LOOKS = LOOKS
 -- Providers --------------------------------------------------------------------------------------------------
 
 local blizzard = { key = "blizzard", label = "Blizzard", layer = "above", pale = false }
-function blizzard.find() return region(PlayerFrame) end
+function blizzard.find()
+    return region(PlayerFrame)
+end
 function blizzard.parts(f)
     local health = (PlayerFrame_GetHealthBar and PlayerFrame_GetHealthBar()) or PlayerFrameHealthBar
     return {
@@ -124,17 +161,23 @@ end
 -- a part that is shown, else nil: a suite that turns its portrait off hides it, and a hidden one measures as nothing
 local function shownPart(o)
     o = region(o)
-    if o and shown(o) then return o end
+    if o and shown(o) then
+        return o
+    end
 end
 
 -- EllesmereUI: its UF_Style() is "eui" (a square portrait), "blizzard" or "classic" (copies of those looks)
 local ELLESMERE_LOOK = { eui = "ellesmere", blizzard = "ellesmere-blizzard", classic = "ellesmere-classic" }
 local function ellesmereStyle()
-    local ok, style = pcall(function() return _G.EllesmereUI._ModuleNS.EllesmereUIUnitFrames.UF_Style() end)
+    local ok, style = pcall(function()
+        return _G.EllesmereUI._ModuleNS.EllesmereUIUnitFrames.UF_Style()
+    end)
     return ELLESMERE_LOOK[ok and style or ""] or "ellesmere"
 end
 local ellesmere = { key = "ellesmere", label = "EllesmereUI", layer = "same", pale = true }
-function ellesmere.find() return region(_G.EllesmereUIUnitFrames_Player) end
+function ellesmere.find()
+    return region(_G.EllesmereUIUnitFrames_Player)
+end
 function ellesmere.parts(f)
     return {
         look = ellesmereStyle(),
@@ -150,12 +193,18 @@ end
 -- FlareUI: its UFRing.Style() is "flareui" (a ring portrait), "addon" (the modern style: a square portrait or none)
 -- or "forever"
 local flareui = { key = "flareui", label = "FlareUI", layer = "same", ownGlow = "FlareUI" }
-function flareui.find() return region(_G.FlareUI_UF_Player) end
+function flareui.find()
+    return region(_G.FlareUI_UF_Player)
+end
 function flareui.parts(f)
-    local ok, style = pcall(function() return _G.FlareUI.UFRing.Style() end)
+    local ok, style = pcall(function()
+        return _G.FlareUI.UFRing.Style()
+    end)
     local portrait = shownPart(f.Portrait)
     local look = portrait and "flareui" or "flareui-modern"
-    if portrait and ok and style == "addon" then look = "flareui-square" end
+    if portrait and ok and style == "addon" then
+        look = "flareui-square"
+    end
     return {
         look = look,
         portrait = portrait,
@@ -165,11 +214,15 @@ function flareui.parts(f)
     }
 end
 -- the ring look's fill is grey (pale), the modern one's is not
-function flareui.pale(look) return look == "flareui" end
+function flareui.pale(look)
+    return look == "flareui"
+end
 
 -- DaylightUI: f.portrait is the outer ring's box (too big), its icon is the class icon or face
 local daylight = { key = "daylight", label = "DaylightUI", layer = "same", pale = true, ownGlow = "DaylightUI" }
-function daylight.find() return region(_G.DaylightUIFrame_player) end
+function daylight.find()
+    return region(_G.DaylightUIFrame_player)
+end
 function daylight.parts(f)
     return {
         look = "daylight",
@@ -182,7 +235,9 @@ end
 
 -- EnhanceQoL: the bars are named globals, not fields; its portrait is off unless the player turns it on
 local enhanceqol = { key = "enhanceqol", label = "EnhanceQoL", layer = "same", pale = false }
-function enhanceqol.find() return region(_G.EQOLUFPlayerFrame) end
+function enhanceqol.find()
+    return region(_G.EQOLUFPlayerFrame)
+end
 function enhanceqol.parts(f)
     return {
         look = "enhanceqol",
@@ -197,11 +252,15 @@ end
 local function efPart(key)
     local ef = PlayerFrame and PlayerFrame.EasyFrames
     local bar = type(ef) == "table" and region(ef[key])
-    if bar and shown(bar) then return bar end
+    if bar and shown(bar) then
+        return bar
+    end
 end
 local easyframes = { key = "easyframes", label = "EasyFrames", layer = "above", pale = false }
 function easyframes.find()
-    if efPart("healthbar") then return region(PlayerFrame) end
+    if efPart("healthbar") then
+        return region(PlayerFrame)
+    end
 end
 function easyframes.parts(f)
     return {
@@ -218,7 +277,9 @@ local generic = { key = "custom", label = "Picked frame", layer = "above", pale 
 local function first(f, keys)
     for _, k in ipairs(keys) do
         local v = region(f[k])
-        if v then return v end
+        if v then
+            return v
+        end
     end
 end
 function generic.parts(f)
@@ -233,8 +294,15 @@ end
 -- first that claims wins; suites go first, so a parked PlayerFrame (EasyFrames' field still on it) never wins
 local ORDER = { ellesmere, flareui, daylight, enhanceqol, easyframes, blizzard }
 frames.ORDER, frames.generic = ORDER, generic
-frames.byKey = { blizzard = blizzard, easyframes = easyframes, custom = generic, ellesmere = ellesmere,
-    flareui = flareui, daylight = daylight, enhanceqol = enhanceqol }
+frames.byKey = {
+    blizzard = blizzard,
+    easyframes = easyframes,
+    custom = generic,
+    ellesmere = ellesmere,
+    flareui = flareui,
+    daylight = daylight,
+    enhanceqol = enhanceqol,
+}
 
 -- Detection --------------------------------------------------------------------------------------------------
 
@@ -247,44 +315,66 @@ local function detect(pick)
         local f = region(_G[pick])
         if f then
             for _, p in ipairs(ORDER) do
-                if p.find() == f and p ~= blizzard then return p, f end
+                if p.find() == f and p ~= blizzard then
+                    return p, f
+                end
             end
-            if f == region(PlayerFrame) then return blizzard, f end
+            if f == region(PlayerFrame) then
+                return blizzard, f
+            end
             return generic, f
         end
     end
     for _, p in ipairs(ORDER) do
         local f = p.find()
-        if f and visible(f) then return p, f end
+        if f and visible(f) then
+            return p, f
+        end
     end
     -- nothing showing (a vehicle, a cinematic, Alt+Z): keep what we had while it exists
-    if last and last.provider.find() == last.frame then return last.provider, last.frame end
+    if last and last.provider.find() == last.frame then
+        return last.provider, last.frame
+    end
     local f = region(PlayerFrame)
-    if f then return (easyframes.find() and easyframes or blizzard), f end
+    if f then
+        return (easyframes.find() and easyframes or blizzard), f
+    end
 end
 
 -- cheap: no part is measured. A change means measure again.
 local function signature(p, f, pick, forceLook)
     local fr = rect(f)
-    return string.format("%s|%s|%s|%s|%s|%s", p.key, tostring(f), tostring(visible(f)),
-        fr and string.format("%.1f,%.1f,%.1f,%.1f", fr.l, fr.r, fr.t, fr.b) or "-", tostring(pick),
-        tostring(forceLook))
+    return string.format(
+        "%s|%s|%s|%s|%s|%s",
+        p.key,
+        tostring(f),
+        tostring(visible(f)),
+        fr and string.format("%.1f,%.1f,%.1f,%.1f", fr.l, fr.r, fr.t, fr.b) or "-",
+        tostring(pick),
+        tostring(forceLook)
+    )
 end
 
 local function describe(p, f, forceLook, ref)
     local parts = p.parts(f)
     local look = parts.look
     local d = { provider = p, key = p.key, label = p.label, layer = p.layer, frame = f, detected = look }
-    if LOOKS[forceLook] then look = forceLook end
+    if LOOKS[forceLook] then
+        look = forceLook
+    end
     d.look = look
     local L = LOOKS[look] or LOOKS.custom
     d.sil, d.shape = L.sil, L.shape
     d.pale, d.ownGlow = p.pale, p.ownGlow
-    if type(p.pale) == "function" then d.pale = p.pale(look) == true end
+    if type(p.pale) == "function" then
+        d.pale = p.pale(look) == true
+    end
     local fr = rect(f, ref)
     local portrait = region(parts.portrait)
     d.portrait = portrait
-    if not portrait then d.sil, d.shape = "-bar", "square" end -- no portrait (turned off): the band alone
+    if not portrait then
+        d.sil, d.shape = "-bar", "square"
+    end -- no portrait (turned off): the band alone
     local bar = region(parts.health)
     local fill = bar and call(bar, "GetStatusBarTexture")
     local health
@@ -293,7 +383,9 @@ local function describe(p, f, forceLook, ref)
         -- health, which is secret)
         local box = region(parts.box)
         local anchor, hr, why, from = box, nil, nil, "box"
-        if box then hr, why = rect(box, ref) end
+        if box then
+            hr, why = rect(box, ref)
+        end
         if not hr and why ~= "unlaid" then -- no box, or a secret one: the bar itself
             local whyBar
             anchor, from = bar, "bar"
@@ -301,12 +393,16 @@ local function describe(p, f, forceLook, ref)
             why = why == "secret" and why or whyBar
         end
         local key = p.key .. ".health"
-        if hr and fr then shares[key] = layout.toShare(hr, fr) end
+        if hr and fr then
+            shares[key] = layout.toShare(hr, fr)
+        end
         -- secret, not just unlaid: an unlaid bar stays provisional and is measured again
         if not hr and fr and why == "secret" then
             local s = shares[key] or (parts.nominal and parts.nominal.health)
             from = shares[key] and "cached" or "nominal"
-            if s then hr = layout.fromShare(s, fr) end
+            if s then
+                hr = layout.fromShare(s, fr)
+            end
             anchor = box or bar
         end
         health = { bar = bar, fill = fill, anchor = anchor, from = hr and from or "none" }
@@ -325,7 +421,9 @@ local function describe(p, f, forceLook, ref)
         frame = fr,
         badge = (look == "blizzard" and shown(parts.badge)) and rect(parts.badge, ref) or nil,
     })
-    if health and health.from == "nominal" then geo.provisional = true end
+    if health and health.from == "nominal" then
+        geo.provisional = true
+    end
     geo.profile, geo.detected, geo.provider, geo.shape = look, d.detected, p.key, d.shape
     geo.from = health and health.from or "none"
     d.geo = geo
@@ -337,21 +435,31 @@ end
 -- nothing seems to have changed. Returns desc, changed (false: the last one still holds, nothing was measured).
 function frames.get(pick, forceLook, ref, force)
     local p, f = detect(pick)
-    if not f then return nil, false end
+    if not f then
+        return nil, false
+    end
     local sig = signature(p, f, pick, forceLook)
-    if not force and last and last.sig == sig and not last.geo.provisional then return last, false end
+    if not force and last and last.sig == sig and not last.geo.provisional then
+        return last, false
+    end
     local ok, d = pcall(describe, p, f, forceLook, ref)
     if not ok then
         if not warned[p.key] then
             warned[p.key] = true
-            if ns.say then ns.say(p.label .. " frame not understood, using the plain fit: " .. tostring(d)) end
+            if ns.say then
+                ns.say(p.label .. " frame not understood, using the plain fit: " .. tostring(d))
+            end
         end
         ok, d = pcall(describe, generic, f, forceLook, ref)
-        if not ok then return nil, false end
+        if not ok then
+            return nil, false
+        end
     end
     d.sig = sig
     last = d
     return d, true
 end
 
-function frames.last() return last end
+function frames.last()
+    return last
+end

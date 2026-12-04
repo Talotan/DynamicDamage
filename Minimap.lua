@@ -51,7 +51,11 @@ local function build()
     border:SetPoint("TOPLEFT")
 
     b:SetScript("OnClick", function(_, mouse)
-        if mouse == "RightButton" then ns.Test("all") else ns.ToggleOptions() end
+        if mouse == "RightButton" then
+            ns.Test("all")
+        else
+            ns.ToggleOptions()
+        end
     end)
     b:SetScript("OnDragStart", function(self)
         self:LockHighlight()
@@ -69,14 +73,20 @@ local function build()
         GameTooltip:AddLine("|cffffffffDrag|r to move", 0.8, 0.8, 0.8)
         GameTooltip:Show()
     end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    b:SetScript("OnLeave", function()
+        GameTooltip:Hide()
+    end)
     position()
 end
 
 function ns.UpdateMinimapButton()
-    if not Minimap then return end
+    if not Minimap then
+        return
+    end
     if ns.db.minimap then
-        if not b then build() end
+        if not b then
+            build()
+        end
         b:Show()
     elseif b then
         b:Hide()
@@ -86,4 +96,6 @@ end
 table.insert(ns.onLogin, ns.UpdateMinimapButton)
 
 -- Addon compartment (the addons dropdown by the minimap), named in the .toc.
-function DynamicDamage_OnAddonCompartmentClick() ns.ToggleOptions() end
+function DynamicDamage_OnAddonCompartmentClick()
+    ns.ToggleOptions()
+end
