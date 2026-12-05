@@ -296,7 +296,10 @@ class standard:
 
     @staticmethod
     def privacy_findings(root: Path | str, words: Iterable[str] | None = None) -> list[str]:
-        """Tracked files that contain an email (other than a GitHub noreply), a local user path or a private word.
+        """Tracked files that contain an email (other than a GitHub noreply), a local user path or a private word,
+        and tracked personal files: Claude's local layer (`CLAUDE.local.md`, anything in `.claude/`) and session notes
+        (`HANDOFF*.md`, `SPEC.md`), which live in the private notes. A CLAUDE.md may be public, as contributor docs
+        (Anthropic's advice: project standards, not personal preferences); its text gets the same scan.
 
         Private words come from FOREVER_KIT_PRIVATE_WORDS (comma separated) or ~/.config/forever-kit/private-words.txt,
         never from a repo. Without them (CI) only the generic patterns run.
@@ -324,8 +327,11 @@ class standard:
         # Built from pieces so this file never matches its own pattern.
         local_path = re.compile(r"(?i)\b[a-z]:[\\/](users|development|software)\b|/c" r"/users/|/home/\w+/")
         word_res = [re.compile(r"(?i)\b" + re.escape(w) + r"\b") for w in words]
+        personal = re.compile(r"(?i)(^|/)(CLAUDE\.local\.md|HANDOFF[^/]*\.md|SPEC\.md)$|(^|/)\.claude/")
         out = []
         for rel in filter(None, files):
+            if personal.search(rel):
+                out.append(f"{rel}: personal file (keep it untracked or in the private notes)")
             path = root / rel
             try:
                 text = path.read_text(encoding="utf-8")

@@ -38,7 +38,7 @@
     "Libs/LibStub/LibStub.lua": "f93f7dfbd280c0f8e0328bb194faa6db541c3c50b3d4d37eb064c816f0ec5576",
     "Libs/README.md": "fe02c1b4e768fa0e69b3e0457b67b3a8c20ae0cbd1eb73302ad43a8ef43bd570",
     "stylua.toml": "b0e865736d96e8bfa1761332f4f197425fced1ce0df49ec65ee4593a23337133",
-    "tests/kitharness/__init__.py": "9658ebc21337eaeb354f69442ef36c5ecde08218c8a7474a12d940876f85ebaa",
+    "tests/kitharness/__init__.py": "1f923de892ade74a5560466f61d81afd06072e3f2267f19e4059f3a61cb21759",
     "tests/kitharness/check.py": "f40dbbc41b1757531c20458683330a4eda37bf46348db815d4f00ca376b9e8b5",
     "tests/kitharness/secret.lua": "35d8bf4f5b4989d4ea34597bfd48ccf50cb7ed00a3f9f90c654f9a514eda70f1",
     "tests/kitharness/wowstub.lua": "9a6a54203c4b9e75dbd641a2851492b6f67d66cd992d028038dda77466ee130f"
