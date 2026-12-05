@@ -1,13 +1,12 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
--- Dynamic Damage options. The same controls in two places: a small movable window (so the player frame stays visible
--- while testing; the minimap button, the compartment and /dd open it) and a copy in the game's Settings, under
--- AddOns. Both are built from the same Forever widgets as XPOrbs' Settings page: MinimalSliderWithSteppers sliders,
--- a stepper dropdown, SettingsCheckboxTemplate ticks, UIPanelButtonTemplate buttons. The window lays the sections out
--- in two columns inside a ButtonFrameTemplate border; the Settings copy stacks them in one scrolling column. Every
--- control refreshes both. Rows under a section's "Show" tickbox grey out while it's off. The window closes when
--- combat starts (it can be reopened, and closed, during the fight); it drags by the title bar only and can never
--- stay stuck to the cursor.
-local _, ns = ...
+-- Dynamic Damage options: one small movable window (kit.NewWindow), so the player frame being tuned stays in view;
+-- move it or close it when it covers the frame. The minimap button, the compartment and /dd open it; the game's
+-- Settings > AddOns has a page with one button that closes the Settings panel and opens this window. Built from the
+-- client's own widgets: MinimalSliderWithSteppers sliders, a stepper dropdown, SettingsCheckboxTemplate ticks,
+-- UIPanelButtonTemplate buttons, two columns of sections. Rows under a section's "Show" tickbox grey out while it's
+-- off. The window closes when combat starts (it can be reopened, and closed, during the fight).
+local ADDON, ns = ...
+local kit = ns.kit
 
 local W, ROW = 420, 30 -- W: one column's width
 local NUM = ns.NUM
@@ -24,9 +23,9 @@ local NAMES = {
 }
 local STYLE_CHOICES = { { "both", "Glow & effects" }, { "glow", "Glow only" }, { "effects", "Effects only" } }
 
-local function sound(kit)
-    if PlaySound and SOUNDKIT and SOUNDKIT[kit] then
-        pcall(PlaySound, SOUNDKIT[kit])
+local function sound(name)
+    if PlaySound and SOUNDKIT and SOUNDKIT[name] then
+        pcall(PlaySound, SOUNDKIT[name])
     end
 end
 
@@ -97,7 +96,7 @@ local function newBox(parent)
         cb:SetSize(BOX_W, BOX_H)
         return cb
     end
-    ns.missing("SettingsCheckboxTemplate")
+    kit.Missing("SettingsCheckboxTemplate")
     local made
     made, cb = pcall(atlasBox, parent)
     if made and cb then
@@ -552,11 +551,13 @@ local function lookSection(col, y)
     y = y - ROW
     dropdownRow(col, y, "Style", STYLE_CHOICES, "style")
     y = y - ROW - 2
-    checkRow(col, y, "Minimap button", "minimap", nil, function()
-        if ns.UpdateMinimapButton then
-            ns.UpdateMinimapButton()
-        end
-    end)
+    -- LibDBIcon's toggle (kit.InitMinimap): Shift + right-click on the button hides it too
+    label(col, "Minimap button", LABEL_X, y)
+    local minimap = check(col, BOX_X, y, kit.MinimapShown, kit.SetMinimapShown)
+    note(col, "Shift + right-click it to hide it too", CTRL_X + 24, y)
+    refreshers[#refreshers + 1] = function()
+        enableWidget(minimap, kit.minimapError == nil)
+    end
     return y - 22
 end
 
@@ -736,84 +737,34 @@ end
 
 -- Window ----------------------------------------------------------------------------
 
-local function stopMoving()
-    if f and f.moving then
-        f.moving = false
-        pcall(f.StopMovingOrSizing, f)
-        local point, _, relPoint, x, y = f:GetPoint()
-        ns.db.optPos = { point, relPoint, x, y }
-    end
-end
-
-local function makeDragBar()
-    local bar = CreateFrame("Frame", nil, f)
-    bar:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
-    bar:SetPoint("TOPRIGHT", f, "TOPRIGHT", -28, 0) -- leave the close button alone
-    bar:SetHeight(24)
-    bar:EnableMouse(true)
-    bar:RegisterForDrag("LeftButton")
-    bar:SetScript("OnDragStart", function()
-        f.moving = true
-        f:StartMoving()
-    end)
-    bar:SetScript("OnDragStop", stopMoving)
-    bar:SetScript("OnMouseUp", stopMoving)
-    -- belt and braces: if the button-up never reaches us (combat, a loading screen), stop anyway
-    bar:SetScript("OnUpdate", function()
-        if f.moving and not IsMouseButtonDown("LeftButton") then
-            stopMoving()
-        end
-    end)
-end
-
 local TITLE_H = 24
 
+-- Combat closes the window (PLAYER_REGEN_DISABLED fires just before lockdown; the window isn't protected, so hiding
+-- it is always allowed). Registered only while the window shows.
+local function closeForCombat()
+    if f and f:IsShown() then
+        f:Hide()
+    end
+end
+
 local function build()
-    local ok
-    ok, f = pcall(CreateFrame, "Frame", "DynamicDamageOptions", UIParent, "ButtonFrameTemplate")
-    if not ok then
-        f = CreateFrame("Frame", "DynamicDamageOptions", UIParent, "BasicFrameTemplateWithInset")
-    end
-    f:Hide() -- new frames start shown; ToggleOptions shows it
-    if ButtonFrameTemplate_HidePortrait then
-        pcall(ButtonFrameTemplate_HidePortrait, f)
-    end
-    if ButtonFrameTemplate_HideButtonBar then
-        pcall(ButtonFrameTemplate_HideButtonBar, f)
-    end
-    if f.SetTitle then
-        f:SetTitle("Dynamic Damage")
-    elseif f.TitleText then
-        f.TitleText:SetText("Dynamic Damage")
-    end
-    local pos = ns.db.optPos
-    if pos then
-        f:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-    else
-        f:SetPoint("RIGHT", UIParent, "RIGHT", -160, 40)
-    end -- right side: the player frame stays in view
-    f:SetFrameStrata("DIALOG")
-    f:SetToplevel(true)
-    f:SetMovable(true)
-    f:SetClampedToScreen(true)
-    f:EnableMouse(true) -- swallow clicks; dragging is the title bar's job
+    f = kit.NewWindow({
+        name = "DynamicDamageOptions",
+        title = kit.title,
+        posKey = "optPos", -- default: the right side, so the player frame stays in view
+        attic = false,
+    })
     -- the Settings panel's soft tab click, not the game menu's heavier open/close
-    f:SetScript("OnShow", function()
+    f:HookScript("OnShow", function()
         refreshAll()
         sound("IG_CHARACTER_INFO_TAB")
+        kit.On("PLAYER_REGEN_DISABLED", closeForCombat)
     end)
-    f:SetScript("OnHide", function()
-        stopMoving()
+    f:HookScript("OnHide", function()
+        f:StopMovingOrSizing() -- a drag cut short (combat, a loading screen) never leaves it stuck to the cursor
         sound("IG_CHARACTER_INFO_TAB")
+        kit.Off("PLAYER_REGEN_DISABLED", closeForCombat)
     end)
-    tinsert(UISpecialFrames, "DynamicDamageOptions") -- Esc closes it
-    -- the template's X calls HideUIPanel, which the client refuses addon code in combat; this window is only ours
-    if f.CloseButton then
-        f.CloseButton:SetScript("OnClick", function()
-            f:Hide()
-        end)
-    end
-    makeDragBar()
     local h = 0
     for i, sections in ipairs(COLUMNS) do
         local col, ch = column(f, sections)
@@ -824,7 +775,7 @@ local function build()
 end
 
 function ns.RefreshOptions()
-    if (f and f:IsShown()) or (ns.canvas and ns.canvas:IsVisible()) then
+    if f and f:IsShown() then
         refreshAll()
     end
 end
@@ -839,77 +790,67 @@ function ns.ToggleOptions()
     f:SetShown(not f:IsShown())
 end
 
--- Close as combat starts. PLAYER_REGEN_DISABLED fires just before lockdown, and this window isn't protected
--- anyway, so hiding it is always allowed. It stays closed; reopen it after the fight.
-local combat = CreateFrame("Frame")
-combat:RegisterEvent("PLAYER_REGEN_DISABLED")
-combat:SetScript("OnEvent", function()
-    if f and f:IsShown() then
-        stopMoving()
-        f:Hide()
+function ns.OpenOptions()
+    if ns.db and not (f and f:IsShown()) then
+        ns.ToggleOptions()
     end
-end)
+end
 
--- The Settings copy (Esc > Options > AddOns > Dynamic Damage) ----------------------------------------------------
--- Registered at load, built the first time it's shown: the same sections stacked in one scrolling column. The
--- player opens it; nothing here opens or closes the Settings panel (that taints in combat).
+-- The Settings page (Esc > Options > AddOns > Dynamic Damage) ------------------------------------------------------
+-- One button: the options live in their own window, which can be moved off the player frame they tune; the Settings
+-- panel would cover it. The button closes the Settings panel (kit.UI.CloseSettings) and opens the window. Closing
+-- the Settings panel is refused in combat (it taints), so the button is disabled while in combat and says why; the
+-- combat events are registered only while the page shows.
 
-local function newScroll(panel)
-    for _, tpl in ipairs({ "ScrollFrameTemplate", "UIPanelScrollFrameTemplate" }) do
-        local ok, sf = pcall(CreateFrame, "ScrollFrame", nil, panel, tpl)
-        if ok and sf then
-            return sf
+local PAGE_PAD, PAGE_W = 16, 600
+
+local function buildPage()
+    local UI = kit.UI
+    local page = CreateFrame("Frame", nil, UIParent)
+    page:Hide() -- the Settings panel shows it
+
+    local title = UI.Heading(page, kit.title)
+    pcall(title.SetFontObject, title, "GameFontHighlightHuge")
+    title:SetPoint("TOPLEFT", page, "TOPLEFT", PAGE_PAD, -PAGE_PAD)
+    local about = UI.Note(
+        page,
+        "The options open in their own small window, so you can move it off your player frame and watch the effects "
+            .. "while you tune them. /dd, the minimap button and the addon compartment open it too.",
+        PAGE_W - 2 * PAGE_PAD
+    )
+    about:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -10)
+
+    local open = UI.Button(page, "Open Dynamic Damage options", function()
+        if InCombatLockdown() then
+            return
         end
+        UI.CloseSettings()
+        ns.OpenOptions()
+    end, 240)
+    open:SetPoint("TOPLEFT", about, "BOTTOMLEFT", 0, -16)
+    local why = UI.Note(page, "", PAGE_W - 2 * PAGE_PAD)
+    why:SetPoint("TOPLEFT", open, "BOTTOMLEFT", 0, -8)
+    ns.settingsPage, ns.settingsButton = page, open -- for the tests
+
+    local function update()
+        local fighting = InCombatLockdown() and true or false
+        open:SetEnabled(not fighting)
+        why:SetText(
+            fighting and "Not in combat: the Settings panel can't be closed for you until the fight ends." or ""
+        )
     end
-    local sf = CreateFrame("ScrollFrame", nil, panel) -- no template: the mouse wheel scrolls it
-    pcall(sf.EnableMouseWheel, sf, true)
-    sf:SetScript("OnMouseWheel", function(self, delta)
-        local cur, range = self:GetVerticalScroll() or 0, self:GetVerticalScrollRange() or 0
-        self:SetVerticalScroll(math.max(0, math.min(range, cur - (delta or 0) * 40)))
+    page:HookScript("OnShow", function()
+        update()
+        kit.On("PLAYER_REGEN_DISABLED", update)
+        kit.On("PLAYER_REGEN_ENABLED", update)
     end)
-    return sf
+    page:HookScript("OnHide", function()
+        kit.Off("PLAYER_REGEN_DISABLED", update)
+        kit.Off("PLAYER_REGEN_ENABLED", update)
+    end)
+    UI.RegisterSettings(page, kit.title)
 end
 
-local function buildCanvas(panel)
-    local title = panel:CreateFontString(nil, "ARTWORK", "GameFontHighlightLarge")
-    title:SetPoint("TOPLEFT", panel, "TOPLEFT", 16, -16)
-    title:SetText("Dynamic Damage")
-    local sub = panel:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
-    sub:SetPoint("TOPLEFT", title, "BOTTOMLEFT", 0, -6)
-    sub:SetText("The same options as the minimap button's window.")
-    local sf = newScroll(panel)
-    sf:SetPoint("TOPLEFT", panel, "TOPLEFT", 0, -56)
-    sf:SetPoint("BOTTOMRIGHT", panel, "BOTTOMRIGHT", -28, 8)
-    local child = CreateFrame("Frame", nil, sf)
-    local h = 0
-    for _, sections in ipairs(COLUMNS) do
-        local col, ch = column(child, sections)
-        col:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -h)
-        h = h + ch
-    end
-    child:SetSize(W, h)
-    sf:SetScrollChild(child)
-end
-
-if Settings and Settings.RegisterCanvasLayoutCategory and Settings.RegisterAddOnCategory then
-    local ok, err = pcall(function()
-        local panel, built = CreateFrame("Frame"), false
-        panel:Hide()
-        panel:SetScript("OnShow", function(self)
-            if not ns.db then
-                return
-            end
-            if not built then
-                built = true
-                buildCanvas(self)
-            end
-            refreshAll()
-        end)
-        ns.canvas = panel
-        ns.category = Settings.RegisterCanvasLayoutCategory(panel, "Dynamic Damage")
-        Settings.RegisterAddOnCategory(ns.category)
-    end)
-    if not ok then
-        ns.canvasError = tostring(err)
-    end
-end
+kit.OnLoad(function()
+    kit.Call("settings page", buildPage)
+end)

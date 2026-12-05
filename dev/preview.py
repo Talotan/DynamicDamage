@@ -493,16 +493,19 @@ def parse_toc(addon_dir):
         sys.exit(f"no .toc in {addon_dir}")
     want = os.path.join(addon_dir, os.path.basename(os.path.normpath(addon_dir)) + ".toc")
     toc = want if want in tocs else sorted(tocs)[0]
-    files, saved = [], []
+    files, saved, meta = [], [], {}
     with open(toc, encoding="utf-8-sig") as fh:
         for line in fh:
             line = line.strip()
+            f = re.match(r"##\s*([\w-]+)\s*:\s*(.*)$", line)
+            if f:
+                meta[f.group(1)] = f.group(2).strip()
             m = re.match(r"##\s*SavedVariables(?:PerCharacter)?\s*:\s*(.*)$", line, re.I)
             if m:
                 saved += [v.strip() for v in m.group(1).split(",") if v.strip()]
             elif line and not line.startswith("#") and line.lower().endswith(".lua"):
                 files.append(line.replace("\\", "/"))
-    return os.path.splitext(os.path.basename(toc))[0], files, saved
+    return os.path.splitext(os.path.basename(toc))[0], files, saved, meta
 
 
 def to_lua(lua, v):
@@ -604,7 +607,9 @@ def run_school(args, school, wanted, on_capture):
         opts.update({"W": meta["W"], "H": meta["H"], "hires": meta, "build": HIRES[args.frame]})
     PV.scene(to_lua(lua, opts))
 
-    name, files, saved = parse_toc(args.addon)
+    name, files, saved, meta = parse_toc(args.addon)
+    for k, v in meta.items():
+        PV.meta[k] = v
     ns = lua.table()
     for f in files:
         p = os.path.join(args.addon, f)

@@ -25,7 +25,6 @@ globals = {
     "SlashCmdList.DYNAMICDAMAGE",
     "DynamicDamageStatusFrame",
     "DynamicDamageRoot",
-    "DynamicDamageMinimapButton",
     "DynamicDamageOptions",
     "DynamicDamage_OnAddonCompartmentClick",
     "DynamicDamage_OnAddonCompartmentEnter",

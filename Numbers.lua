@@ -6,7 +6,8 @@
 --
 -- Blizzard's frame is only touched through a hook, the way EasyFrames' "hit indicator" toggle does it: after
 -- Blizzard shows its text we hide it again. Turned off, Blizzard's text simply shows on its next hit.
-local _, ns = ...
+local ADDON, ns = ...
+local kit = ns.kit
 local fx = ns.fx
 local secret = fx.secret
 local band = bit.band
@@ -126,13 +127,22 @@ local function startRise()
     anim:Play()
 end
 
+-- the holder follows our effects' strata and level; set only when they change (this runs every frame)
+local lastStrata, lastLevel
 local function layer()
     fx.layer()
-    holder:SetFrameStrata(fx.root:GetFrameStrata())
-    holder:SetFrameLevel(math.min(10000, fx.art:GetFrameLevel() + 3))
+    local strata, level = fx.root:GetFrameStrata(), math.min(10000, fx.art:GetFrameLevel() + 3)
+    if strata ~= lastStrata then
+        holder:SetFrameStrata(strata)
+        lastStrata = strata
+    end
+    if level ~= lastLevel then
+        holder:SetFrameLevel(level)
+        lastLevel = level
+    end
 end
 
-local function onUpdate(_, dt)
+local function stepNumber()
     local age = GetTime() - startAt
     if age < 0 then
         text:SetAlpha(0)
@@ -152,6 +162,17 @@ local function onUpdate(_, dt)
     text:SetAlpha(a)
 end
 
+-- never throw into the game: an error is recorded (/dd status) and the number goes
+local function onUpdate(_, dt)
+    local ok, err = pcall(stepNumber, dt)
+    if not ok then
+        kit.Error("hit number", err)
+        stopRise()
+        holder:SetScript("OnUpdate", nil)
+        holder:Hide()
+    end
+end
+
 local function setFont(mult)
     local db = ns.db
     local size = math.max(6, math.floor(db.numSize * mult + 0.5))
@@ -159,8 +180,10 @@ local function setFont(mult)
     if key == lastSize then
         return
     end
-    if not text:SetFont(fontPath(db.numFont), size, db.numOutline) then
-        text:SetFont(FONTS[1][2], size, db.numOutline) -- a font that didn't load (a LibSharedMedia one gone)
+    -- a font that doesn't load (a LibSharedMedia one gone) may return false or raise: either way, the client's own
+    local ok, set = pcall(text.SetFont, text, fontPath(db.numFont), size, db.numOutline)
+    if not (ok and set) then
+        pcall(text.SetFont, text, FONTS[1][2], size, db.numOutline)
     end
     lastSize = key
 end
@@ -231,7 +254,7 @@ function ns.ShowNumber(action, flag, amount, smask, delay)
         return
     end
     local str, mult, c = describe(action, flag, amount, smask)
-    if str == nil then
+    if mult == nil then -- not str: that may be the secret amount, and a secret can't be compared
         return
     end
     if ns.resolve then

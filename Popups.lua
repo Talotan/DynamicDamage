@@ -4,14 +4,15 @@
 --              /dd pick again (kept out of the options: the effects are shaped for Blizzard's frame and EasyFrames)
 --   Test all   every damage type in turn, one hit then three in a row, with what's playing and how far along; it
 --              opens beside the player frame (logic/Place.lua), with the cast bar's art for its progress bar
-local _, ns = ...
+local ADDON, ns = ...
+local kit = ns.kit
 
 local W = 280
 local picker, runner -- built on first use
 
-local function sound(kit)
-    if PlaySound and SOUNDKIT and SOUNDKIT[kit] then
-        pcall(PlaySound, SOUNDKIT[kit])
+local function sound(name)
+    if PlaySound and SOUNDKIT and SOUNDKIT[name] then
+        pcall(PlaySound, SOUNDKIT[name])
     end
 end
 
@@ -38,6 +39,28 @@ local function button(f, str, w, point, x, y, onClick)
 end
 
 -- a small floating panel with the tooltip's bronze border, near the top of the screen
+-- close as combat starts: tests mustn't be mistaken for real hits. Watched only while a popup is open.
+local watching = false
+local function closeForCombat()
+    if picker then
+        picker:Hide()
+    end
+    if runner then
+        runner:Hide()
+    end
+end
+local function watchCombat()
+    if not watching then
+        watching = kit.On("PLAYER_REGEN_DISABLED", closeForCombat)
+    end
+end
+local function unwatchCombat()
+    if watching and not (picker and picker:IsShown()) and not (runner and runner:IsShown()) then
+        kit.Off("PLAYER_REGEN_DISABLED", closeForCombat)
+        watching = false
+    end
+end
+
 local function panel(name, h)
     local ok, f = pcall(CreateFrame, "Frame", name, UIParent, "TooltipBackdropTemplate")
     if not (ok and f) then
@@ -54,6 +77,8 @@ local function panel(name, h)
     f:SetClampedToScreen(true)
     f:EnableMouse(true) -- swallow clicks
     tinsert(UISpecialFrames, name) -- Esc closes it
+    f:HookScript("OnShow", watchCombat)
+    f:HookScript("OnHide", unwatchCombat)
     return f
 end
 
@@ -239,89 +264,31 @@ local function advance()
     fire(steps[state.i])
 end
 
-local function onUpdate(self, dt)
-    local ok, err = pcall(function()
-        state.t = state.t + dt
-        if state.done then
-            if state.t >= state.len then
-                self:Hide()
-            end
-            return
-        end
-        local st = steps[state.i]
-        while state.fired < st.hits and state.t >= state.fired * RUN.TRIPLE_GAP do
-            fire(st)
-        end
-        setBar(state.i - 1 + math.min(1, state.t / state.len))
+-- one step of the run (pcall'd by onUpdate; a named function, so no closure is made each frame)
+local function runStep(self, dt)
+    state.t = state.t + dt
+    if state.done then
         if state.t >= state.len then
-            advance()
+            self:Hide()
         end
-    end)
+        return
+    end
+    local st = steps[state.i]
+    while state.fired < st.hits and state.t >= state.fired * RUN.TRIPLE_GAP do
+        fire(st)
+    end
+    setBar(state.i - 1 + math.min(1, state.t / state.len))
+    if state.t >= state.len then
+        advance()
+    end
+end
+
+local function onUpdate(self, dt)
+    local ok, err = pcall(runStep, self, dt)
     if not ok then
-        ns.say("test run stopped: " .. tostring(err))
+        kit.Error("test run", err)
         self:Hide()
     end
-end
-
--- the cast bar's art, as the client draws its own; each piece has a plain stand-in
-local CAST = { bg = "ui-castingbar-background", fill = "ui-castingbar-filling-standard", edge = "ui-castingbar-frame" }
-
-local function atlas(name)
-    local ok, info = pcall(function()
-        return C_Texture.GetAtlasInfo(name)
-    end)
-    if ok and info then
-        return name
-    end
-    ns.missing(name)
-end
-
--- a one-unit bronze edge just outside the bar: point, relative point, x and y of two opposite corners, per side
-local EDGES = {
-    { "BOTTOMLEFT", "TOPLEFT", -1, 0, "BOTTOMRIGHT", "TOPRIGHT", 1, 0 },
-    { "TOPLEFT", "BOTTOMLEFT", -1, 0, "TOPRIGHT", "BOTTOMRIGHT", 1, 0 },
-    { "TOPRIGHT", "TOPLEFT", 0, 0, "BOTTOMRIGHT", "BOTTOMLEFT", 0, 0 },
-    { "TOPLEFT", "TOPRIGHT", 0, 0, "BOTTOMLEFT", "BOTTOMRIGHT", 0, 0 },
-}
-
-local function progressBar(parent)
-    local bar = CreateFrame("StatusBar", nil, parent)
-    bar:SetSize(W - 40, 11) -- the cast bar's height
-    bar:SetPoint("TOP", parent, "TOP", 0, -72)
-    local bg = bar:CreateTexture(nil, "BACKGROUND")
-    bg:SetAllPoints(bar)
-    local back, fill, edge = atlas(CAST.bg), atlas(CAST.fill), atlas(CAST.edge)
-    if back then
-        bg:SetAtlas(back)
-    else
-        bg:SetColorTexture(0, 0, 0, 0.6)
-    end
-    if fill then
-        bar:SetStatusBarTexture(fill)
-        bar:SetStatusBarColor(1, 1, 1)
-    else
-        bar:SetStatusBarTexture("Interface\\TargetingFrame\\UI-StatusBar")
-        bar:SetStatusBarColor(1, 0.82, 0)
-    end
-    if edge then
-        local t = bar:CreateTexture(nil, "OVERLAY")
-        t:SetAtlas(edge)
-        t:SetPoint("TOPLEFT", bar, "TOPLEFT", -1, 2)
-        t:SetPoint("BOTTOMRIGHT", bar, "BOTTOMRIGHT", 1, -2)
-        return bar
-    end
-    for i, e in ipairs(EDGES) do
-        local t = bar:CreateTexture(nil, "OVERLAY")
-        t:SetColorTexture(0.6, 0.5, 0.32, 1)
-        t:SetPoint(e[1], bar, e[2], e[3], e[4])
-        t:SetPoint(e[5], bar, e[6], e[7], e[8])
-        if i <= 2 then
-            t:SetHeight(1)
-        else
-            t:SetWidth(1)
-        end
-    end
-    return bar
 end
 
 local function buildRunner()
@@ -329,7 +296,8 @@ local function buildRunner()
     text(runner, "GameFontNormal", -12, "Dynamic Damage: testing every type")
     runner.school = text(runner, "GameFontNormalLarge", -32)
     runner.kind = text(runner, "GameFontHighlight", -52)
-    runner.bar = progressBar(runner)
+    runner.bar = kit.UI.ProgressBar(runner, W - 40, 11) -- the cast bar's art and height
+    runner.bar:SetPoint("TOP", runner, "TOP", 0, -72)
     runner.count = runner:CreateFontString(nil, "ARTWORK", "GameFontDisableSmall")
     runner.count:SetPoint("BOTTOMLEFT", runner, "BOTTOMLEFT", 20, 16)
     button(runner, "Stop", 80, "BOTTOMRIGHT", -18, 10, function()
@@ -364,15 +332,3 @@ function ns.RunTestAll()
     advance()
     runner:SetScript("OnUpdate", onUpdate)
 end
-
--- close as combat starts: tests mustn't be mistaken for real hits
-local combat = CreateFrame("Frame")
-combat:RegisterEvent("PLAYER_REGEN_DISABLED")
-combat:SetScript("OnEvent", function()
-    if picker then
-        picker:Hide()
-    end
-    if runner then
-        runner:Hide()
-    end
-end)

@@ -1027,9 +1027,10 @@ SOUNDKIT = setmetatable({}, {
 SlashCmdList, UISpecialFrames = {}, {}
 STANDARD_TEXT_FONT = "Fonts\\FRIZQT__.TTF"
 WOW_PROJECT_ID, WOW_PROJECT_CAMELOT, WOW_PROJECT_MAINLINE = 18, 18, 1
+PV.meta = {} -- the .toc's ## fields (preview.py fills it)
 C_AddOns = {
-    GetAddOnMetadata = function()
-        return "0"
+    GetAddOnMetadata = function(_, field)
+        return PV.meta[field]
     end,
     IsAddOnLoaded = function()
         return false
@@ -1058,6 +1059,12 @@ function print(...)
     end
     PV.printed[#PV.printed + 1] = table.concat(t, " ")
 end
+-- chat (kit.Print): the same record, colour escapes stripped
+DEFAULT_CHAT_FRAME = {
+    AddMessage = function(_, msg)
+        print((tostring(msg):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
+    end,
+}
 
 -- Scene ------------------------------------------------------------------------------------------
 -- Rects below are given in image coordinates (y down) and converted to WoW's y-up space.

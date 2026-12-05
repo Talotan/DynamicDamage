@@ -48,7 +48,7 @@ def render(out, scene, *extra):
         str(out),
         *extra,
     ]
-    run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     assert run.returncode == 0, run.stdout + run.stderr
     assert "LUA ERROR" not in run.stdout + run.stderr, run.stdout + run.stderr
     lines = [ln.split("addon print: ", 1)[1] for ln in run.stdout.splitlines() if "addon print" in ln]

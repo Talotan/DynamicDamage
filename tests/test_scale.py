@@ -34,7 +34,7 @@ def render(out, frame, scale, *extra):
         str(out),
         *extra,
     ]
-    run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+    run = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", check=False)
     assert run.returncode == 0, run.stdout + run.stderr
     return run.stdout
 

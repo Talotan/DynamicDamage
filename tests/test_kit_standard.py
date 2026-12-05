@@ -6,7 +6,15 @@ from kitharness import standard
 from kitharness.check import check
 
 # Events the addon may keep registered while idle (after login). Everything else must be released.
-ALLOWED_EVENTS: list[str] = []
+# UNIT_COMBAT is what the addon reacts to; the rest are the layout changes that move or resize the player frame
+# (the effects refit to it).
+ALLOWED_EVENTS: list[str] = [
+    "UNIT_COMBAT",
+    "PLAYER_ENTERING_WORLD",
+    "EDIT_MODE_LAYOUTS_UPDATED",
+    "UI_SCALE_CHANGED",
+    "DISPLAY_SIZE_CHANGED",
+]
 
 
 def test_kit_structure():
@@ -23,6 +31,9 @@ def test_no_stray_globals(addon):
 
 
 def test_nothing_at_rest(addon):
+    """At rest with the shade's Always on off (its 4 Hz ticker is the one thing that runs at rest when it's on;
+    test_shade covers that ticker)."""
+    addon.login({"DynamicDamageDB": {"shadeAlways": False}})
     standard.assert_nothing_at_rest(addon, allowed_events=ALLOWED_EVENTS)
 
 

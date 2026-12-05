@@ -17,7 +17,9 @@ DRIVE_PATH = re.compile(r"(?<![A-Za-z])[A-Za-z]:[\\/]")
 
 
 def git(*args):
-    return subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8").stdout
+    return subprocess.run(
+        ["git", "-C", str(ROOT), *args], capture_output=True, text=True, encoding="utf-8", check=False
+    ).stdout
 
 
 def tracked():

@@ -2,8 +2,19 @@
 -- Development only, left out of the packaged addon (TOC do-not-package, .pkgmeta ignore). /dd probe [label] records
 -- what the player and target frames of whatever unit-frame addon is running look like, into DynamicDamageDB.probe;
 -- /reload writes that to disk. It only reads: no hooks, scripts or fields on other frames, and no names or text.
+-- Also /dd geo and /dd layers: what the fit measured and where everything sits (players get both in /dd status).
 local _, ns = ...
+local kit = ns.kit
 local fx = ns.fx
+
+kit.AddCommand("geo", "which frame look and what was measured (dev)", function()
+    ns.resolve()
+    kit.Print(fx.describeGeo())
+end)
+kit.AddCommand("layers", "the frame's and our effects' strata and levels (dev)", function()
+    ns.resolve()
+    kit.Print(fx.describeLayers())
+end)
 local secret = fx.secret
 
 local PLAYER = {
@@ -465,5 +476,5 @@ function ns.Probe(label)
     end
     ns.db.probe = ns.db.probe or {}
     ns.db.probe[label] = lines
-    ns.say("probe '" .. label .. "' saved, " .. #lines .. " lines. /reload writes it to disk.")
+    kit.Print("probe '" .. label .. "' saved, " .. #lines .. " lines. /reload writes it to disk.")
 end
