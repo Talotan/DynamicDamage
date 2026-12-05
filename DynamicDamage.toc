@@ -4,7 +4,7 @@
 ## Author: Talotan
 ## X-License: GPL-3.0-or-later
 ## X-Curse-Project-ID: 1852781
-## Version: 0.15.0
+## Version: 1.0.0
 ## Category: Combat
 ## IconTexture: Interface\AddOns\DynamicDamage\media\icon-list
 ## AddonCompartmentFunc: DynamicDamage_OnAddonCompartmentClick
