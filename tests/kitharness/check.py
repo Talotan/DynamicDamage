@@ -247,6 +247,11 @@ def kit_version(kit_root: Path) -> str:
     return m.group(1) if m else "?"
 
 
+def ident(name: str) -> str:
+    """kit.id: the addon folder name stripped to [A-Za-z0-9_] (names every global the kit writes, XML templates too)."""
+    return re.sub(r"[^A-Za-z0-9_]", "", name)
+
+
 def render(template: str, **values: str) -> str:
     for k, v in values.items():
         template = template.replace("{{" + k + "}}", v)
@@ -257,6 +262,10 @@ def source_map(kit_root: Path, tier: int, modules: list[str], name: str) -> dict
     """addon-relative path -> the bytes the kit would vendor there now."""
     out: dict[str, bytes | None] = {}
     for rel in vendored_paths(tier, modules):
+        if rel == "Kit/Templates.xml":
+            tmpl = (kit_root / "lua" / rel).read_bytes().replace(b"\r\n", b"\n").decode("utf-8")
+            out[rel] = render(tmpl, id=ident(name)).encode("utf-8")
+            continue
         if rel.startswith("Kit/"):
             src = kit_root / "lua" / rel
         elif rel.startswith("Libs/"):

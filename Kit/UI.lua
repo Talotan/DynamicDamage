@@ -506,12 +506,15 @@ local function indexOf(list, value)
     end
 end
 
--- The steppers host around a WowStyle2 dropdown (lua/Kit/Templates.xml), else the plain WowStyle1 menu button.
+-- The steppers host around a WowStyle2 dropdown (Kit/Templates.xml, named per addon), else the plain WowStyle1 menu
+-- button.
 -- Returns the dropdown, its outer frame and the tier; nil when neither works (the caller builds a cycle button).
+local STEPPERS_TEMPLATE = kit.id .. "KitDropdownWithSteppersTemplate" -- Templates.xml, written by kit.py sync
+
 local function newMenu(row, spec, setup)
     local w = spec.width or DROPDOWN_W
     local function steppers()
-        local host = create("Frame", row, "ForeverKitDropdownWithSteppers1Template")
+        local host = create("Frame", row, STEPPERS_TEMPLATE)
         if not host then
             return
         end
@@ -533,7 +536,7 @@ local function newMenu(row, spec, setup)
     end
     local tiers = {}
     if spec.steppers then
-        tiers[#tiers + 1] = { "steppers", "ForeverKitDropdownWithSteppers1Template", steppers }
+        tiers[#tiers + 1] = { "steppers", STEPPERS_TEMPLATE, steppers }
     end
     tiers[#tiers + 1] = { "menu", "WowStyle1DropdownTemplate", menu }
     for _, tier in ipairs(tiers) do

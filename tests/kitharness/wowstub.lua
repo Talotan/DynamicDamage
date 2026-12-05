@@ -1595,10 +1595,27 @@ templates.DropdownWithSteppersTemplate = function(f)
         error("DropdownWithSteppersTemplate needs a Dropdown child (an addon XML virtual template)")
     end
 end
--- The kit's own XML templates (lua/Kit/Templates.xml); the harness never parses XML.
-templates.ForeverKitDropdownWithSteppers1Template = function(f)
+-- The kit's own XML templates (Kit/Templates.xml, each named <kit.id>Kit...); the harness never parses XML.
+local function kitSteppers(f)
     f.Dropdown = CreateFrame("Button", nil, f, "WowStyle2DropdownTemplate")
     templates.DropdownWithSteppersTemplate(f)
+end
+local KIT_TEMPLATES = { KitDropdownWithSteppersTemplate = kitSteppers }
+
+STUB.xmlTemplates = {} -- name -> true, from the addon's own .xml files (the harness reads their names)
+
+local function templateFor(name)
+    if templates[name] then
+        return templates[name]
+    end
+    if not STUB.xmlTemplates[name] then
+        return nil
+    end
+    for suffix, fn in pairs(KIT_TEMPLATES) do
+        if #name > #suffix and string.sub(name, -#suffix) == suffix then
+            return fn
+        end
+    end
 end
 templates.ScrollingEditBoxTemplate = function(f)
     local box = CreateFrame("EditBox", nil, f)
@@ -1644,10 +1661,11 @@ local function applyTemplates(f, template)
         return
     end
     for name in string.gmatch(template, "[^,%s]+") do
-        if STUB.missing[name] or not templates[name] then
+        local fn = templateFor(name)
+        if STUB.missing[name] or not fn then
             error('CreateFrame: unknown template "' .. name .. '"', 3)
         end
-        templates[name](f)
+        fn(f)
     end
 end
 

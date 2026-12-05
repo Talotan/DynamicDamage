@@ -29,8 +29,8 @@
     "Kit/Secret.lua": "98204f556492a5e09927de63b2224497dcfb5205c9e6c4a41cc9b00be523c39f",
     "Kit/Slash.lua": "6a2c36f3615da50b01606e943c6d83255ab56d90cff38477ef6e47fabf91dd31",
     "Kit/Status.lua": "3be676a42bbc7066fb0b2c87811e46a17987557fe399365e4d3fd0594a60984a",
-    "Kit/Templates.xml": "c2a1a20d89e087f506fa955cd1f4bb8e97782e2ae330f7e3835589bc2dfc6f87",
-    "Kit/UI.lua": "4baad3fcd00bcca8a79ea252583a99ea38d5aca1385a0735990d71f70e109966",
+    "Kit/Templates.xml": "8abb1d6e2d7bb959bfd3572dcec0edb8f47e5c0c7fa426251fa41b844450ff65",
+    "Kit/UI.lua": "1f1656244aef07b36bf2eaaab9c6215463573258ca948e724fed4391665ffeb2",
     "Kit/Window.lua": "8a4bc5c2e66e259db823695bc2c33af1dc80a67998ae7c310c92707d32bfac8e",
     "Libs/CallbackHandler-1.0/CallbackHandler-1.0.lua": "84a15af505e728ac5e5eb6a8eaba8989d1131d5f8ba14d11abcfe4ce086de3c1",
     "Libs/LibDBIcon-1.0/LibDBIcon-1.0.lua": "cafa823dfb9f216eb476af4bcd2fad4c25c718f39b7565fa1c924dbebac41f91",
@@ -38,9 +38,9 @@
     "Libs/LibStub/LibStub.lua": "f93f7dfbd280c0f8e0328bb194faa6db541c3c50b3d4d37eb064c816f0ec5576",
     "Libs/README.md": "fe02c1b4e768fa0e69b3e0457b67b3a8c20ae0cbd1eb73302ad43a8ef43bd570",
     "stylua.toml": "b0e865736d96e8bfa1761332f4f197425fced1ce0df49ec65ee4593a23337133",
-    "tests/kitharness/__init__.py": "24d26e6ba48f3c47d4dbd161035448ae2273569fc6e30d0c030a7b5ceff09a3f",
-    "tests/kitharness/check.py": "c95d11a8dd762d5e13adc6e33b616e6151e3c8b58bdd598ea386aace4ef67598",
+    "tests/kitharness/__init__.py": "9658ebc21337eaeb354f69442ef36c5ecde08218c8a7474a12d940876f85ebaa",
+    "tests/kitharness/check.py": "f40dbbc41b1757531c20458683330a4eda37bf46348db815d4f00ca376b9e8b5",
     "tests/kitharness/secret.lua": "35d8bf4f5b4989d4ea34597bfd48ccf50cb7ed00a3f9f90c654f9a514eda70f1",
-    "tests/kitharness/wowstub.lua": "863f9e9a51a3abbfb8fd63148d7395cb3e0af208464f8022ea0a54e4e38c5d90"
+    "tests/kitharness/wowstub.lua": "9a6a54203c4b9e75dbd641a2851492b6f67d66cd992d028038dda77466ee130f"
   }
 }

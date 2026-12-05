@@ -25,6 +25,7 @@ HERE = Path(__file__).resolve().parent
 WOWSTUB = HERE / "wowstub.lua"
 SECRET = HERE / "secret.lua"
 LIBRARY_GLOBALS = re.compile(r"^LibDBIcon10_")
+XML_TEMPLATE = re.compile(r'<Frame\s+name="([^"]+)"[^>]*virtual="true"')
 
 __all__ = ["Addon", "LuaError", "find_toc", "parse_toc", "standard"]
 
@@ -94,6 +95,7 @@ class Addon:
     ):
         self.root = Path(root).resolve()
         toc = None
+        toc_files: list[str] = []
         if files is None:
             toc = find_toc(self.root)
             self.headers, toc_files = parse_toc(toc, include_dev)
@@ -101,7 +103,7 @@ class Addon:
         else:
             try:
                 toc = find_toc(self.root)
-                self.headers, _ = parse_toc(toc)
+                self.headers, toc_files = parse_toc(toc)
             except FileNotFoundError:
                 self.headers = {}
         self.name = name or (toc.stem if toc else self.root.name)
@@ -114,6 +116,12 @@ class Addon:
         self.chunk(WOWSTUB)(str(SECRET).replace("\\", "/"))
         self.STUB: Any = self.G.STUB
         self.STUB.addons[self.name] = self.lua.table_from({"headers": self.headers, "loaded": False}, recursive=True)
+        # The harness never runs XML, but it knows which virtual templates the addon's XML defines, so a frame made
+        # from a kit template only works under the exact name the addon's own Kit/Templates.xml gives it.
+        for rel in toc_files:
+            if rel.endswith(".xml") and (self.root / rel).exists():
+                for tname in XML_TEMPLATE.findall((self.root / rel).read_text(encoding="utf-8")):
+                    self.STUB.xmlTemplates[tname] = True
         self.ns = self.lua.table()
         for layer in layers:
             self.chunk(Path(layer))(self.name, self.ns)
