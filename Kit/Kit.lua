@@ -6,7 +6,7 @@ local ADDON, ns = ...
 local kit = ns.kit or {}
 ns.kit = kit
 
-kit.VERSION = "0.1.0" -- the kit's version; the addon's version lives only in its .toc
+kit.VERSION = "0.2.0" -- the kit's version; the addon's version lives only in its .toc
 kit.addon = ADDON
 kit.id = (string.gsub(ADDON, "[^%w_]", "")) -- identifier-safe name for globals: NoDots-Custom -> NoDotsCustom
 kit.GOLD = "ffd100"

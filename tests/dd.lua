@@ -1,37 +1,19 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- Test layer for Dynamic Damage: what its tests need that the kit's stub doesn't have. Run after the stub and before
 -- the addon, as chunk(addonName, ns).
---   * mask textures (CreateMaskTexture's object and Texture:AddMaskTexture), which every effect uses;
 --   * Blizzard's PlayerFrame with one coherent layout at scale 1 (bottom-left origin, UIParent 1920x1080):
 --       PlayerFrame 232x100 at (100, 100); the portrait 60x60 at (100, 140); the health bar's container 124x15 at
 --       (187, 180), the 20-tall StatusBar centred on it; the mana bar 124x10 at (187, 166); the level badge 30x30 at
 --       (94, 129); the status glow, the threat glow and the portrait hit text, which Blizzard only shows and hides.
 --   * STUB.addEasyFrames(): EasyFrames' taller bars on PlayerFrame (a test calls it before logging in).
---   * the addon's XML templates (the harness never parses XML): the dropdown with steppers, which like the client's
---     enables its dropdown and arrows together; and the sound the options window plays;
+--   * the addon's own XML template (the harness never parses XML): the dropdown with steppers (the kit's stub gives
+--     the host the client's SetEnabled; mask textures, the bit library and the window's sound are in the stub too);
 --   * test helpers on STUB: shownTextures / litTextures / play (what the effect draws and when it ends), findTextures,
 --     alphaTrace, widgets / texts / rowWidgets / rowDisabled (a row of the options window, found by its label or button text).
 
 local function at(region, l, b, w, h)
     region:SetPoint("BOTTOMLEFT", UIParent, "BOTTOMLEFT", l, b)
     region:SetSize(w, h)
-end
-
--- Masks: a MaskTexture is a Texture the client draws as a mask; textures keep the masks added to them.
-local textures = getmetatable(UIParent:CreateTexture()).__index
-function textures:AddMaskTexture(mask)
-    local s = STUB.state(self)
-    s.masks = s.masks or {}
-    s.masks[#s.masks + 1] = mask
-end
-function textures:RemoveMaskTexture(mask)
-    local s = STUB.state(self)
-    for i, m in ipairs(s.masks or {}) do
-        if m == mask then
-            table.remove(s.masks, i)
-            return
-        end
-    end
 end
 
 PlayerFrame = CreateFrame("Frame", "PlayerFrame", UIParent)
@@ -92,42 +74,11 @@ function UnitHealthMax()
     return 1000
 end
 
--- The client's bit library (Lua 5.1 has none): band is all the addon uses.
-bit = {
-    band = function(a, b)
-        local r, p = 0, 1
-        while a > 0 and b > 0 do
-            if a % 2 == 1 and b % 2 == 1 then
-                r = r + p
-            end
-            a, b, p = math.floor(a / 2), math.floor(b / 2), p * 2
-        end
-        return r
-    end,
-}
-
--- The window's open and close sound (the stub's SOUNDKIT lacks it).
-SOUNDKIT.IG_CHARACTER_INFO_TAB = 841
-
--- The addon's XML templates: a stepper host around a WowStyle2 dropdown. Like Blizzard's DropdownWithSteppersMixin it
--- enables or disables the dropdown and both arrows together.
-local function steppers(f)
+-- The addon's own XML template: a stepper host around a WowStyle2 dropdown (Templates.xml; the kit's copy in
+-- Kit/Templates.xml the stub builds itself).
+STUB.templates.DynamicDamageDropdownWithSteppersTemplate = function(f)
     f.Dropdown = CreateFrame("Button", nil, f, "WowStyle2DropdownTemplate")
     STUB.templates.DropdownWithSteppersTemplate(f)
-    function f:SetEnabled(on)
-        self.Dropdown:SetEnabled(on)
-        self.DecrementButton:SetEnabled(on)
-        self.IncrementButton:SetEnabled(on)
-        STUB.state(self).enabledHost = on and true or false
-    end
-    function f:IsEnabled()
-        return STUB.state(self).enabledHost ~= false
-    end
-end
-STUB.templates.DynamicDamageDropdownWithSteppersTemplate = steppers
--- the kit's own copy (its name changes with the kit's sync): the same frame under whichever name the harness lacks
-for _, name in ipairs({ "DynamicDamageKitDropdownWithSteppersTemplate", "ForeverKitDropdownWithSteppers1Template" }) do
-    STUB.templates[name] = STUB.templates[name] or steppers
 end
 
 -- Effect textures --------------------------------------------------------------------------------------------------
@@ -289,10 +240,12 @@ function STUB.rowWidgets(window, text)
     return out
 end
 
--- True when a widget on the row is switched off (the reset icon, which hides instead, doesn't count).
+-- True when a widget on the row is switched off (the reset icon, which hides instead, doesn't count). A stepper host
+-- has no IsEnabled, as in the client: its Dropdown answers.
 function STUB.rowDisabled(window, text)
     for _, w in ipairs(STUB.rowWidgets(window, text)) do
-        if not w.isReset and w.IsEnabled and not w:IsEnabled() then
+        local probe = (w.IsEnabled and w) or w.Dropdown
+        if not w.isReset and probe and probe.IsEnabled and not probe:IsEnabled() then
             return true
         end
     end

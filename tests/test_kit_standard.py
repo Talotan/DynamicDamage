@@ -31,8 +31,12 @@ def test_no_stray_globals(addon):
 
 
 def test_nothing_at_rest(addon):
-    """At rest with the shade's Always on off (its 4 Hz ticker is the one thing that runs at rest when it's on;
-    test_shade covers that ticker)."""
+    """On the defaults: the shade's Always on keeps one 4 Hz ticker by design (test_shade covers what it does)."""
+    standard.assert_nothing_at_rest(addon, allowed_events=ALLOWED_EVENTS, allowed_timers=1)
+
+
+def test_nothing_at_rest_without_always_on(addon):
+    """With Always on off, not even that ticker runs."""
     addon.login({"DynamicDamageDB": {"shadeAlways": False}})
     standard.assert_nothing_at_rest(addon, allowed_events=ALLOWED_EVENTS)
 

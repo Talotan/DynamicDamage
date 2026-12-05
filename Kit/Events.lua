@@ -1,7 +1,8 @@
 -- SPDX-License-Identifier: GPL-3.0-or-later
 -- forever-kit: Events.lua. One event frame per addon; every registration is pcall'd (registering an event this
 -- client lacks throws and would abort the rest of the file) and every handler runs under kit.Safe rules.
---   kit.On(event, fn)        fn(event, ...) for every firing; returns false if the client refused the event
+--   kit.On(event, fn)        fn(event, ...) for every firing; returns false if the client refused the event.
+--                            Registering the same fn again is ignored (like RegisterEvent), so one kit.Off undoes it
 --   kit.Off(event, fn)       remove it; the event is unregistered when its last handler goes
 --   kit.Once(event, fn)      one firing, then off
 --   kit.OnUnit(event, unit, fn)   a unit event filtered by the client (own frame per event)
@@ -62,6 +63,11 @@ function kit.On(event, fn)
         end
         list = {}
         handlers[event] = list
+    end
+    for i = 1, #list do
+        if list[i] == fn then
+            return true -- already registered: one fn, one call per firing (kit.Off removes it in one go)
+        end
     end
     list[#list + 1] = fn
     return true

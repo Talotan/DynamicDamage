@@ -1,5 +1,5 @@
 {
-  "kit": "0.1.0",
+  "kit": "0.2.0",
   "tier": 2,
   "modules": [
     "Kit",
@@ -15,14 +15,15 @@
     "UI",
     "Minimap"
   ],
+  "wago": false,
   "files": {
-    ".github/workflows/ci.yml": "03e36311c3e2dd567d315e3f26dfe82aa8f38824dc30fadeb791af534513c7b3",
+    ".github/workflows/ci.yml": "142d075846af551beb39e0389383c71eabcb59001ddeb29cf6fadbfb267dc059",
     ".luacheck/forever.lua": "2f2c02fc3ec6d40f8d5166dfaba5044ea6c70b092784a925ed61ba6b7086e36e",
     ".styluaignore": "9849111106fee4cb861a5b86560e486cf4b0a690d97336d97e3066fd27885246",
     "Kit/DB.lua": "f706fd3e31d83de619dc321a68018e91845778be3e47e8cbd8ab017f17476e8b",
     "Kit/Driver.lua": "403e69b98b6cb940b200bf964f195113a70a706bfb9645277ce563d88297148c",
-    "Kit/Events.lua": "5c2f02608beecb7dc9d96d44a08c4801a376fb29e9d5f9ec044c9f0d2394312d",
-    "Kit/Kit.lua": "abd75e3d70daa9bd4fec87e2e149fd3f5725ffbe1b666387eac1c1d2c22f22e8",
+    "Kit/Events.lua": "99b31c783255cb39b54efac7b5ae3a9f39c1e132bdd0682491642c16b0b6b33e",
+    "Kit/Kit.lua": "b51d91b208a582b79f73d5b1b922c0ab7fc5964d8f86c1d8fae4092d8014df8d",
     "Kit/Log.lua": "e9f23f762aecf513a6fe2e9a3353e34c3b1ae06a4c6677d4d0cc9f12587d9102",
     "Kit/Minimap.lua": "0920c6853c5e159f0e7b4adc0980f14eb1e0faf88884f1b5c92ce5f85f4af289",
     "Kit/Safe.lua": "e28b265de840b3bf21f4f257bc5a97cf311df2b8a5337d2706c1ee9898a49a30",
@@ -38,9 +39,9 @@
     "Libs/LibStub/LibStub.lua": "f93f7dfbd280c0f8e0328bb194faa6db541c3c50b3d4d37eb064c816f0ec5576",
     "Libs/README.md": "fe02c1b4e768fa0e69b3e0457b67b3a8c20ae0cbd1eb73302ad43a8ef43bd570",
     "stylua.toml": "b0e865736d96e8bfa1761332f4f197425fced1ce0df49ec65ee4593a23337133",
-    "tests/kitharness/__init__.py": "1f923de892ade74a5560466f61d81afd06072e3f2267f19e4059f3a61cb21759",
-    "tests/kitharness/check.py": "f40dbbc41b1757531c20458683330a4eda37bf46348db815d4f00ca376b9e8b5",
+    "tests/kitharness/__init__.py": "947e634f78f31a48ff8398818500447e85692ac0020a0f52faf9bd8d26776240",
+    "tests/kitharness/check.py": "5bf9c5de4da2f4b8682b2b2c55a8667ab4ec42b1826fe222b5ecb70c247e6f52",
     "tests/kitharness/secret.lua": "35d8bf4f5b4989d4ea34597bfd48ccf50cb7ed00a3f9f90c654f9a514eda70f1",
-    "tests/kitharness/wowstub.lua": "9a6a54203c4b9e75dbd641a2851492b6f67d66cd992d028038dda77466ee130f"
+    "tests/kitharness/wowstub.lua": "b263b620a5c198a66bc664619e2f1d79fd5092387508f59360ef0e5731d3cabe"
   }
 }

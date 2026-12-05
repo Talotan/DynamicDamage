@@ -284,13 +284,17 @@ class standard:
         assert not stray, f"globals written but not declared in .luacheckrc: {sorted(stray)}"
 
     @staticmethod
-    def assert_nothing_at_rest(addon: Addon, allowed_events: Iterable[str] = ()):
-        """After login and a few idle seconds: no OnUpdate, no pending timers, only the allowed events."""
+    def assert_nothing_at_rest(addon: Addon, allowed_events: Iterable[str] = (), allowed_timers: int = 0):
+        """After login and a few idle seconds: no OnUpdate, at most `allowed_timers` pending timers or tickers (one a
+        default option keeps by design), only the allowed events."""
         if not addon.loaded:
             addon.login()
         addon.advance(5)
         assert addon.on_update_count() == 0, "a frame keeps an OnUpdate script at rest"
-        assert addon.pending_timers() == 0, "a timer or ticker is still pending at rest"
+        timers = addon.pending_timers()
+        assert timers <= allowed_timers, (
+            f"{timers} timer(s) or ticker(s) still pending at rest (allowed {allowed_timers})"
+        )
         extra = set(addon.registered_events()) - set(allowed_events)
         assert not extra, f"events registered at rest but not allowed: {sorted(extra)}"
 

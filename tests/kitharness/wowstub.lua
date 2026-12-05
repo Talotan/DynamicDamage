@@ -3,7 +3,8 @@
 --
 -- Strict on purpose, so tests fail where the game would:
 --   * a method or API the stub doesn't know is nil, so calling it raises (add it here or in a test layer);
---   * an unknown template or event raises, and COMBAT_LOG_EVENT_UNFILTERED is forbidden, as on Forever;
+--   * an unknown template or event raises, and COMBAT_LOG_EVENT_UNFILTERED is forbidden, as on Forever; a
+--     template that raises leaves no frame behind (the client creates nothing);
 --   * secrets come from secret.lua: player UnitHealth/UnitPower are secret by default;
 --   * a widget given a secret (StatusBar:SetValue, FontString:SetText) becomes secret anchoring: its geometry, and
 --     the geometry of everything anchored to it, reads back secret; IsAnchoringSecret() says so;
@@ -594,8 +595,25 @@ end
 -- Texture ------------------------------------------------------------------------------------------------------------
 
 local Texture = class("Texture", "Region")
-function Texture:SetTexture(file)
+-- The wrap modes are kept as wrapH/wrapV in the texture's state (a tiled texture needs "REPEAT").
+function Texture:SetTexture(file, wrapH, wrapV)
     S[self].file, S[self].atlas, S[self].color = file, nil, nil
+    S[self].wrapH, S[self].wrapV = wrapH, wrapV
+end
+-- Masks: the textures added are kept in order as `masks` in the texture's state.
+function Texture:AddMaskTexture(mask)
+    local s = S[self]
+    s.masks = s.masks or {}
+    s.masks[#s.masks + 1] = mask
+end
+function Texture:RemoveMaskTexture(mask)
+    local list = S[self].masks or {}
+    for i = 1, #list do
+        if list[i] == mask then
+            table.remove(list, i)
+            return
+        end
+    end
 end
 function Texture:GetTexture()
     return S[self].file
@@ -1589,10 +1607,17 @@ templates.WowStyle1DropdownTemplate = dropdown
 templates.WowStyle2DropdownTemplate = dropdown
 templates.WowStyle1FilterDropdownTemplate = dropdown
 templates.DropdownWithSteppersTemplate = function(f)
-    f.DecrementButton = CreateFrame("Button", nil, f)
-    f.IncrementButton = CreateFrame("Button", nil, f)
     if not f.Dropdown then
         error("DropdownWithSteppersTemplate needs a Dropdown child (an addon XML virtual template)")
+    end
+    f.DecrementButton = CreateFrame("Button", nil, f)
+    f.IncrementButton = CreateFrame("Button", nil, f)
+    -- DropdownWithSteppersMixin:SetEnabled: the dropdown, then the arrows follow it (the stub has no selection data,
+    -- so an enabled dropdown enables both). The client's host has no IsEnabled; ask its Dropdown.
+    function f:SetEnabled(on)
+        self.Dropdown:SetEnabled(on)
+        self.DecrementButton:SetEnabled(self.Dropdown:IsEnabled())
+        self.IncrementButton:SetEnabled(self.Dropdown:IsEnabled())
     end
 end
 -- The kit's own XML templates (Kit/Templates.xml, each named <kit.id>Kit...); the harness never parses XML.
@@ -1646,10 +1671,22 @@ templates.PanelTopTabButtonTemplate = function(f)
     f.Text = f:GetFontString()
 end
 templates.PanelTabButtonTemplate = templates.PanelTopTabButtonTemplate
+-- Like the client's: Init(target, minW, minH, maxW, maxH); mouse down starts sizing the target from its bottom
+-- right, mouse up stops it (hook OnMouseUp to save where it ended).
 templates.PanelResizeButtonTemplate = function(f)
     function f:Init(target, ...)
         S[self].target, S[self].limits = target, { ... }
     end
+    f:SetScript("OnMouseDown", function(self)
+        if S[self].target then
+            S[self].target:StartSizing("BOTTOMRIGHT", true)
+        end
+    end)
+    f:SetScript("OnMouseUp", function(self)
+        if S[self].target then
+            S[self].target:StopMovingOrSizing()
+        end
+    end)
 end
 templates.GameTooltipTemplate = function(f) end
 templates.SecureHandlerStateTemplate = function(f)
@@ -1663,7 +1700,7 @@ local function applyTemplates(f, template)
     for name in string.gmatch(template, "[^,%s]+") do
         local fn = templateFor(name)
         if STUB.missing[name] or not fn then
-            error('CreateFrame: unknown template "' .. name .. '"', 3)
+            error('CreateFrame: unknown template "' .. name .. '"', 4) -- 4: past pcall and CreateFrame, at its caller
         end
         fn(f)
     end
@@ -1689,9 +1726,28 @@ function CreateFrame(kind, name, parent, template, id)
     if not className then
         error('CreateFrame: unknown frame type "' .. tostring(kind) .. '"', 2)
     end
+    local before, mark = name and rawget(_G, name), #STUB.frames
     local f = new(className, parent, name)
     STUB.frames[#STUB.frames + 1] = f
-    applyTemplates(f, template)
+    local ok, err = pcall(applyTemplates, f, template)
+    if not ok then
+        -- The client creates nothing when a template fails: drop the frame, whatever the template built under it,
+        -- its parent's reference and its global name, then raise as before.
+        for i = #STUB.frames, mark + 1, -1 do
+            STUB.frames[i] = nil
+        end
+        local siblings = parent and S[parent] and S[parent].children
+        for i = #(siblings or {}), 1, -1 do
+            if siblings[i] == f then
+                table.remove(siblings, i)
+                break
+            end
+        end
+        if name then
+            _G[name] = before
+        end
+        error(err, 0)
+    end
     if id then
         f:SetID(id)
     end
@@ -2016,6 +2072,7 @@ SOUNDKIT = {
     IG_MAINMENU_OPEN = 850,
     IG_MAINMENU_CLOSE = 851,
     U_CHAT_SCROLL_BUTTON = 1115,
+    IG_CHARACTER_INFO_TAB = 841,
 }
 function PlaySound(id, channel)
     STUB.sounds[#STUB.sounds + 1] = id
@@ -2025,6 +2082,80 @@ function PlaySoundFile(file, channel)
     STUB.sounds[#STUB.sounds + 1] = file
     return true, 1
 end
+
+-- CVars: STUB.cvars holds what tests read and set (strings, as the client stores them; unknown names read nil).
+STUB.cvars = {}
+C_CVar = {
+    GetCVar = function(name)
+        return STUB.cvars[name]
+    end,
+    SetCVar = function(name, value)
+        STUB.cvars[name] = tostring(value)
+        return true
+    end,
+}
+GetCVar, SetCVar = C_CVar.GetCVar, C_CVar.SetCVar
+
+-- Screenshot() counts shots in STUB.screenshots; STUB.screenshotFails makes it throw (a client that refuses).
+STUB.screenshots, STUB.screenshotFails = 0, false
+function Screenshot()
+    if STUB.screenshotFails then
+        error("Screenshot refused", 2)
+    end
+    STUB.screenshots = STUB.screenshots + 1
+end
+
+-- The colour picker the client shows through SetupColorPickerAndShow(info). A test moves the colour by setting
+-- ColorPickerFrame.rgb and calling ColorPickerFrame.info.swatchFunc(), or cancels with info.cancelFunc().
+ColorPickerFrame = CreateFrame("Frame", "ColorPickerFrame", UIParent)
+ColorPickerFrame:Hide()
+ColorPickerFrame.rgb = { 1, 1, 1 }
+function ColorPickerFrame:SetupColorPickerAndShow(info)
+    self.info = info
+    self.rgb = { info.r, info.g, info.b }
+    self:Show()
+end
+function ColorPickerFrame:GetColorRGB()
+    return self.rgb[1], self.rgb[2], self.rgb[3]
+end
+
+-- The client's bit library (Lua 5.1 has none): 32-bit unsigned results.
+local TWO32 = 4294967296
+local function bitwise(a, b, keep)
+    a, b = math.floor(a) % TWO32, math.floor(b) % TWO32
+    local r, p = 0, 1
+    for _ = 1, 32 do
+        local x, y = a % 2, b % 2
+        if keep(x, y) then
+            r = r + p
+        end
+        a, b, p = (a - x) / 2, (b - y) / 2, p * 2
+    end
+    return r
+end
+bit = {
+    band = function(a, b)
+        return bitwise(a, b, function(x, y)
+            return x == 1 and y == 1
+        end)
+    end,
+    bor = function(a, b)
+        return bitwise(a, b, function(x, y)
+            return x == 1 or y == 1
+        end)
+    end,
+    bxor = function(a, b)
+        return bitwise(a, b, function(x, y)
+            return x ~= y
+        end)
+    end,
+    lshift = function(a, n)
+        return (math.floor(a) % TWO32) * 2 ^ n % TWO32
+    end,
+    rshift = function(a, n)
+        return math.floor((math.floor(a) % TWO32) / 2 ^ n)
+    end,
+}
 
 -- Atlases: the ones the kit and the rules rely on. Tests delete entries to exercise fallbacks.
 STUB.atlases = {}
@@ -2040,6 +2171,7 @@ for _, a in ipairs({
     "talents-button-undo",
     "minimal-scrollbar-arrow-top",
     "minimal-scrollbar-arrow-bottom",
+    "transmog-icon-revert",
 }) do
     STUB.atlases[a] = { width = 16, height = 16, file = 0 }
 end

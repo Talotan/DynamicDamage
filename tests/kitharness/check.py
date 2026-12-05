@@ -165,9 +165,18 @@ def check(root: Path | str, kit_root: Path | str | None = None) -> list[Finding]
                 if "Minimap" in modules and headers.get(header) != want:
                     err(f"{toc.name}: ## {header} should be {want}")
         if tier == 2:
-            for h in ("X-Curse-Project-ID", "X-Wago-ID"):
-                if not headers.get(h):
-                    warn(f"{toc.name}: missing ## {h} (needed before the first release)")
+            if not headers.get("X-Curse-Project-ID"):
+                warn(f"{toc.name}: missing ## X-Curse-Project-ID (a release skips the CurseForge upload without it)")
+            wago = manifest.get("wago", True)
+            if not isinstance(wago, bool):
+                err(f'{MANIFEST}: "wago" should be true or false')
+            elif not wago and headers.get("X-Wago-ID"):
+                err(f'{toc.name}: ## X-Wago-ID is set but {MANIFEST} says "wago": false (drop one)')
+            elif wago and not headers.get("X-Wago-ID"):
+                warn(
+                    f"{toc.name}: missing ## X-Wago-ID (a release skips the Wago upload without it; "
+                    f'set "wago": false in {MANIFEST} if this addon stays off Wago)'
+                )
         # load order: Libs, then the kit (Templates.xml, then modules in order), then the addon
         kit_files = [f for f in vendored_paths(tier, modules) if f.startswith("Kit/")]
         listed = [f for f in toc_files if f.startswith("Kit/")]
