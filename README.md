@@ -1,17 +1,29 @@
 # Dynamic Damage
 
-A World of Warcraft addon for the Forever client that shows the damage you take on your player frame, styled by its
-school: fire scorches it, frost rimes it, nature drips, shadow creeps in, arcane missiles strike the portrait.
+Dynamic Damage shows the damage you take on your player frame. Each type of damage has its own look, so you can
+see what hit you without reading the combat text. Made for WoW Forever.
 
-The default UI says little about incoming damage beyond a falling health bar and a red flash. Dynamic Damage adds
-short, readable effects on the frame itself, so you can tell at a glance what hit you, how hard, and whether it is
-still going on, without a combat log (which Forever addons don't get).
+<table>
+<tr><th>Holy</th><th>Fire</th></tr>
+<tr><td><img src="docs/images/schools/holy.gif" alt="Holy damage" width="380"></td><td><img src="docs/images/schools/fire.gif" alt="Fire damage" width="380"></td></tr>
+<tr><th>Nature</th><th>Frost</th></tr>
+<tr><td><img src="docs/images/schools/nature.gif" alt="Nature damage" width="380"></td><td><img src="docs/images/schools/frost.gif" alt="Frost damage" width="380"></td></tr>
+<tr><th>Shadow</th><th>Arcane</th></tr>
+<tr><td><img src="docs/images/schools/shadow.gif" alt="Shadow damage" width="380"></td><td><img src="docs/images/schools/arcane.gif" alt="Arcane damage" width="380"></td></tr>
+</table>
 
-## Focus
+## What it does
 
-One thing: feedback for damage taken, on the frame you already watch. It adds no meters, no floating combat text
-across the screen and no sounds. It never moves, hides or re-scripts the game's frames or other addons' frames; its
-effects are drawn in its own frames, laid over yours.
+- When you take a hit, your player frame reacts. Holy flares up in gold, fire burns along the top of the frame,
+  nature drips from under the bars, frost ices over your portrait, shadow curls off the end of the bar and arcane
+  bolts strike your portrait.
+- Physical hits give the frame a short red pulse and a slash across it.
+- Harder hits look stronger. A very big hit adds a ring around your portrait.
+- The damage number appears on your portrait.
+- If one hit has several types, you see each of them.
+
+That's all it does: no meters, no scrolling combat text, no sounds. It draws its effects on top of your frame and
+never moves or rearranges the game's frames or other addons' frames.
 
 ## Compatibility
 
