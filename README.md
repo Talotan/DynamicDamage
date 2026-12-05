@@ -70,6 +70,7 @@ The window can be dragged by its title and closes with Esc or the X. It closes b
 | `/dd test <school>` | A test hit: `physical`, `holy`, `fire`, `nature`, `frost`, `shadow`, `arcane`, `mix`, or `all` (the default: every school in turn). Add `big` for a heavy hit or `burst` for five in a row; `/dd test frost bolt` or `slash` forces frost's frostbolt or its strike |
 | `/dd pick` | Fit the effects to another frame: hover it, then `/dd pick` again |
 | `/dd frame <FrameName>` | Fit the effects to a frame by its global name |
+| `/dd minimap on` or `off` | Show or hide the minimap button (Shift + right-click on it also hides it) |
 | `/dd status` | A report to copy into a bug report: version, the frame it found, settings and any errors |
 | `/dd debug on` or `off` | Keep a short log of hits and fits for a bug report (off by default) |
 | `/dd help` | The list of commands |

@@ -64,7 +64,14 @@ VARIANTS = {
     "enamel-dark": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.72, 0.32)},
     "enamel-darker": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.60, 0.38)},
     "framed": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.72, 0.32), "border": "wide"},
-    "framed-slim": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.72, 0.32), "border": "slim"},
+    "framed-slim": {
+        "turns": 0.36,
+        "segments": True,
+        "finish": "enamel",
+        "tone": (0.72, 0.32),
+        "border": "slim",
+        "override": {"holy": (220, 196, 132)},  # ivory: darkened, holy turns olive and merges with the gold frame
+    },
     "framed-bevel": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.72, 0.32), "border": "bevel"},
     "grain": {"turns": 0.36, "segments": True, "finish": "grain"},
     "brushed": {"turns": 0.36, "segments": True, "finish": "brushed"},
@@ -123,16 +130,26 @@ def noise(shape: tuple[int, int], cell: int, seed: int) -> np.ndarray:
     return np.asarray(im.resize((w, h), Image.Resampling.BICUBIC), float) / 127.5 - 1
 
 
-def toned(value: float, sat: float) -> np.ndarray:
-    """The school colours (0..255), darkened and deepened: richer, less candy, closer to the game's painted art."""
+def toned(value: float, sat: float, override: dict | None = None) -> np.ndarray:
+    """The school colours (0..255), darkened and deepened: richer, less candy, closer to the game's painted art.
+    `override` sets a school's colour outright (0..255)."""
     out = []
-    for _, rgb in SCHOOLS:
+    for key, rgb in SCHOOLS:
+        if override and key in override:
+            out.append(tuple(c / 255 for c in override[key]))
+            continue
         h, s, v = colorsys.rgb_to_hsv(*rgb)
         out.append(colorsys.hsv_to_rgb(h, s + (1 - s) * sat, v * value))
     return np.array(out) * 255
 
 
-def segments(turns: float, size: int = BIG, finish: str = "flat", tone: tuple[float, float] = (1.0, 0.0)) -> Image.Image:
+def segments(
+    turns: float,
+    size: int = BIG,
+    finish: str = "flat",
+    tone: tuple[float, float] = (1.0, 0.0),
+    override: dict | None = None,
+) -> Image.Image:
     """Opaque square: seven segments, one per school, curling gently from the centre, split by thin black lines.
     The finish adds at most a light touch of shading or texture; the colours stay flat at a glance."""
     k = 3  # supersample
@@ -143,7 +160,7 @@ def segments(turns: float, size: int = BIG, finish: str = "flat", tone: tuple[fl
     # a curl: the angle shifts linearly with radius, so each boundary bends gently from the centre to the edge
     pos = ((np.arctan2(y, x) / (2 * math.pi) + turns * r + 0.25) % 1.0) * len(SCHOOLS)
     idx = np.floor(pos).astype(int) % len(SCHOOLS)
-    cols = toned(*tone)
+    cols = toned(*tone, override)
     rgb = cols[idx]
     # distance to the nearest boundary in pixels: band distance over the gradient of pos
     f = pos - np.floor(pos)
@@ -173,7 +190,7 @@ def segments(turns: float, size: int = BIG, finish: str = "flat", tone: tuple[fl
     rgb = np.clip(rgb * shade[..., None], 0, 255)
     ink = np.clip(line + 0.5 - dist, 0, 1)
     ink = np.maximum(ink, np.clip(1 - r / 0.03, 0, 1))  # the seven lines meet in a small dot
-    rgb = rgb * (1 - ink[..., None])
+    rgb = rgb * (1 - ink[..., None]) + np.array(LINE_DARK) * ink[..., None]
     out = Image.fromarray(rgb.round().clip(0, 255).astype(np.uint8), "RGB")
     return out.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
 
@@ -182,7 +199,7 @@ def swirl(variant: str, size: int = BIG) -> Image.Image:
     """Opaque square: the school colours twisted into a vortex, cut into crystal facets with lit edges."""
     cfg = VARIANTS[variant]
     if cfg.get("segments"):
-        return segments(cfg["turns"], size, cfg.get("finish", "flat"), cfg.get("tone", (1.0, 0.0)))
+        return segments(cfg["turns"], size, cfg.get("finish", "flat"), cfg.get("tone", (1.0, 0.0)), cfg.get("override"))
     k = 2  # supersample
     n = size * k
     ys, xs = np.mgrid[0:n, 0:n] + 0.5
@@ -264,7 +281,7 @@ def swirl(variant: str, size: int = BIG) -> Image.Image:
 def find_font(given: str | None) -> Path:
     if given:
         return Path(given)
-    dirs = [Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"]
+    dirs = [Path(os.environ["WINDIR"]) / "Fonts"] if os.environ.get("WINDIR") else []
     if os.environ.get("LOCALAPPDATA"):
         dirs.append(Path(os.environ["LOCALAPPDATA"]) / "Microsoft" / "Windows" / "Fonts")
     dirs += [Path.home() / ".fonts", Path("/usr/share/fonts")]
@@ -318,10 +335,11 @@ def rounded_sdf(n: int, inset: float, radius: float) -> np.ndarray:
 # border -> (outer dark line, gold band, inner dark line, art) as (inset, radius) at 512 px
 BORDERS = {
     "wide": ((16, 80), (34, 64), (66, 40), (84, 28)),  # Green Screen Tool's icon, doubled
-    "slim": ((8, 60), (20, 50), (44, 32), (56, 24)),
+    "slim": ((8, 64), (20, 52), (44, 28), (56, 16)),  # concentric corners: each radius drops by its inset step
     "bevel": ((8, 60), (20, 50), (44, 32), (56, 24)),
 }
-GOLD_STOPS = [(0, (246, 226, 160)), (0.2, (226, 190, 104)), (0.5, (196, 146, 46)), (1, (150, 100, 22))]
+GOLD_STOPS = [(0, (246, 226, 160)), (0.2, (226, 190, 104)), (0.5, (196, 146, 46)), (1, (150, 100, 22))]  # bronze-leaning gold
+LINE_DARK = (40, 26, 10)  # the frame's dark lines and the segments' lines: one dark, so they meet cleanly
 
 
 def bordered(art: Image.Image, style: str, size: int = BIG) -> Image.Image:
@@ -341,7 +359,7 @@ def bordered(art: Image.Image, style: str, size: int = BIG) -> Image.Image:
         slope = 1 - 2 * across  # outer half faces outward, inner half inward
         lit = np.clip(-(nx + ny) / norm / math.sqrt(2) * slope, -1, 1)
         gold = gold * (1 + 0.22 * lit)[..., None]
-    dark = np.array([40.0, 26.0, 10.0])
+    dark = np.array(LINE_DARK, float)
     canvas = np.zeros((n, n, 3))
     canvas[:] = dark
     cov = lambda sdf: np.clip(0.5 - sdf, 0, 1)[..., None]  # antialiased coverage of a shape
@@ -417,7 +435,7 @@ def list_row_mock(icon: Image.Image, label_font: ImageFont.FreeTypeFont | ImageF
 def ui_font() -> str | None:
     """A plain system font for the sheet's labels only (never the game client's fonts)."""
     for p in (
-        Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts" / "segoeui.ttf",
+        Path(os.environ.get("WINDIR", "/nonexistent")) / "Fonts" / "segoeui.ttf",
         Path("/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"),
     ):
         if p.exists():
@@ -495,7 +513,7 @@ def main() -> None:
     else:
         ims = icons(args.variant, font)
         (ROOT / "docs" / "images").mkdir(parents=True, exist_ok=True)
-        ims["dd"].save(ROOT / "docs" / "images" / "icon.png")
+        ims["list"].save(ROOT / "docs" / "images" / "icon.png")  # the framed swirl: the swirl is the mark, not "DD"
         save_tga(ims["plain"], ROOT / "media" / "icon.tga")
         save_tga(ims["list"], ROOT / "media" / "icon-list.tga")
         print("wrote docs/images/icon.png, media/icon.tga, media/icon-list.tga")

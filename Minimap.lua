@@ -6,8 +6,8 @@
 local ADDON, ns = ...
 local kit = ns.kit
 
--- the icon is a placeholder from the client until our own is picked
-local ICON = "InterfaceIconsSpell_Nature_ElementalPrecision_1"
+-- the borderless swirl (tools/make_icon.py): LibDBIcon's round ring trims its corners and is its frame
+local ICON = "Interface\\AddOns\\" .. ADDON .. "\\media\\icon"
 
 kit.OnLoad(function()
     kit.InitMinimap({

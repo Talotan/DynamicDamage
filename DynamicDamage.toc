@@ -5,7 +5,7 @@
 ## X-License: GPL-3.0-or-later
 ## Version: 0.15.0
 ## Category: Combat
-## IconTexture: Interface\Icons\Spell_Nature_ElementalPrecision_1
+## IconTexture: Interface\AddOns\DynamicDamage\media\icon-list
 ## AddonCompartmentFunc: DynamicDamage_OnAddonCompartmentClick
 ## AddonCompartmentFuncOnEnter: DynamicDamage_OnAddonCompartmentEnter
 ## AddonCompartmentFuncOnLeave: DynamicDamage_OnAddonCompartmentLeave

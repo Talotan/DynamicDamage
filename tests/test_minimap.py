@@ -1,7 +1,11 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """The minimap button (LibDBIcon through the kit) and the addon compartment entry."""
 
+from pathlib import Path
+
 from helpers import OPTIONS, PREFIX, ev, login, says
+
+REPO = Path(__file__).resolve().parents[1]
 
 BUTTON = "STUB.icons.DynamicDamage"
 HINTS = [
@@ -34,8 +38,21 @@ def test_the_launcher_is_registered_with_its_icon_and_the_saved_table(addon):
     login(addon)
     assert ev(addon, f"{BUTTON}.object.type") == "launcher"
     assert ev(addon, f"{BUTTON}.db == ns.db.minimap")
-    assert ev(addon, f"{BUTTON}.object.icon") == "InterfaceIconsSpell_Nature_ElementalPrecision_1"
+    assert addon_file(ev(addon, f"{BUTTON}.object.icon")).with_suffix(".tga").is_file()
     assert button_shown(addon)
+
+
+def addon_file(game_path: str) -> Path:
+    """An `Interface\\AddOns\\DynamicDamage\\...` texture path as a file in this repo."""
+    prefix = "Interface\\AddOns\\DynamicDamage\\"
+    assert game_path.startswith(prefix), game_path
+    return REPO.joinpath(*game_path[len(prefix) :].split("\\"))
+
+
+def test_the_addons_list_icon_is_a_file_of_ours():
+    toc = (REPO / "DynamicDamage.toc").read_text(encoding="utf-8")
+    icon = next(line.split(":", 1)[1].strip() for line in toc.splitlines() if line.startswith("## IconTexture:"))
+    assert addon_file(icon).with_suffix(".tga").is_file()
 
 
 def test_the_saved_table_is_libdbicons_own(addon):
