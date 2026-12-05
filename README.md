@@ -58,9 +58,11 @@ The window can be dragged by its title and closes with Esc or the X. It closes b
 
 ### Options
 
+![The options window](docs/images/options-menu.png)
+
 | Section | Option | What it does |
 |---|---|---|
-| Damage types | **Show** per school | Turn the effects for one school off (its hits still show a number). **Test** plays one hit. |
+| Damage types | **Show** per school | Turn the effects for one school off (its hits still show a number). **Test** plays one hit, **x5** five in a row. |
 | | **Test all**, **Fire + Frost**, **Big hit** | Every school in turn with a small progress panel; a mixed hit; a heavy one. |
 | Look | **Strength** | How bold the effects are, 50% to 300%. |
 | | **Duration** | How long they linger, 50% to 200%. |
@@ -72,7 +74,7 @@ The window can be dragged by its title and closes with Esc or the X. It closes b
 | Background shade | **Show**, **Always on**, **Intensity** | Darkens the ground behind the frame on a hit, so the effects read on bright ground; Always on keeps a light shade between hits too. |
 | Player frame | **Player frame type** | Auto, or force one of the looks above. |
 | | **Hide combat glow** | Hides the frame's own red combat pulse and threat glow, so only these effects light it in a fight. The gold resting glow stays. |
-| Hit numbers | **Show**, **Scrolling**, **Colours**, font, size, outline | The damage number on the portrait, in place of the frame's own. |
+| Hit numbers | **Show**, **Scrolling**, **Colours**, font, size, outline | The damage number on the portrait, in place of the frame's own. **Preview** shows a hit, a crit, a dodge and a parry. |
 
 ### Commands
 
