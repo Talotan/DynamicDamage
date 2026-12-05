@@ -48,7 +48,16 @@ SCHOOLS = [
 #   facets  0 = smooth glass; else the number of crystal facets
 #   warp    facets cut along the spiral (shards) rather than as plain cells
 #   flat    how much each facet takes its own single colour (0 = the smooth field shows through)
+#   segments  seven segments, one per school, split by thin black lines; turns is a gentle curl
+#   finish    for segments: "flat" (bare), "soft" (one soft light from the top left), "enamel" (each segment gently
+#             domed, like a cloisonne badge), "grain" (flat, with a faint painted grain), "brushed" (faint strokes
+#             running along each arm)
 VARIANTS = {
+    "flat": {"turns": 0.36, "segments": True, "finish": "flat"},
+    "soft": {"turns": 0.36, "segments": True, "finish": "soft"},
+    "enamel": {"turns": 0.36, "segments": True, "finish": "enamel"},
+    "grain": {"turns": 0.36, "segments": True, "finish": "grain"},
+    "brushed": {"turns": 0.36, "segments": True, "finish": "brushed"},
     "glass": {"turns": 1.0, "facets": 0, "warp": False, "flat": 0.0},
     "crystal": {"turns": 0.9, "facets": 70, "warp": False, "flat": 0.75},
     "shards": {"turns": 1.0, "facets": 56, "warp": True, "flat": 0.85},
@@ -95,9 +104,66 @@ def ramp(phase: np.ndarray, sharp: float = 0.6) -> np.ndarray:
 # -- the swirl ---------------------------------------------------------------------------------------------------------
 
 
+def noise(shape: tuple[int, int], cell: int, seed: int) -> np.ndarray:
+    """Smooth deterministic noise, about -1..1: random values on a coarse grid, bicubically upsampled."""
+    rng = np.random.default_rng(seed)
+    h, w = shape
+    small = rng.normal(0, 1, (max(2, h // cell), max(2, w // cell)))
+    im = Image.fromarray(((small - small.min()) / (np.ptp(small) or 1) * 255).astype(np.uint8))
+    return np.asarray(im.resize((w, h), Image.Resampling.BICUBIC), float) / 127.5 - 1
+
+
+def segments(turns: float, size: int = BIG, finish: str = "flat") -> Image.Image:
+    """Opaque square: seven segments, one per school, curling gently from the centre, split by thin black lines.
+    The finish adds at most a light touch of shading or texture; the colours stay flat at a glance."""
+    k = 3  # supersample
+    n = size * k
+    ys, xs = np.mgrid[0:n, 0:n] + 0.5
+    x, y = (xs - n / 2) / (n / 2), (ys - n / 2) / (n / 2)
+    r = np.hypot(x, y)
+    # a curl: the angle shifts linearly with radius, so each boundary bends gently from the centre to the edge
+    pos = ((np.arctan2(y, x) / (2 * math.pi) + turns * r + 0.25) % 1.0) * len(SCHOOLS)
+    idx = np.floor(pos).astype(int) % len(SCHOOLS)
+    cols = np.array([c for _, c in SCHOOLS]) * 255
+    rgb = cols[idx]
+    # distance to the nearest boundary in pixels: band distance over the gradient of pos
+    f = pos - np.floor(pos)
+    # |grad pos| per pixel, exactly: the angle's gradient (1/r) and the radius's (1) are at right angles
+    rr = np.maximum(r, 1e-6)
+    grad = len(SCHOOLS) * np.hypot(1 / (2 * math.pi * rr), turns) / (n / 2)
+    dist = np.minimum(f, 1 - f) / grad
+    line = size * 0.014 * k / 2  # half the line width, in supersampled pixels (~0.7 px at 64)
+    shade = np.ones_like(r)
+    if finish == "soft":
+        # one light from the top left across the whole icon, and a faint darkening toward the corners
+        shade = 1.0 + 0.16 * np.clip(-(x + y) / 2, -1, 1) - 0.12 * np.clip(r / 1.414, 0, 1) ** 2
+    elif finish == "enamel":
+        # each segment gently domed: darker just inside its lines, a lit lip on the edges facing the top left
+        inner = np.clip((dist - line) / (size * 0.06 * k), 0, 1)
+        shade = 0.84 + 0.16 * np.sqrt(inner)
+        lip = np.exp(-(((dist - line - size * 0.012 * k) / (size * 0.006 * k)) ** 2))
+        shade = shade + 0.12 * lip * np.clip(-(x + y) / 2 + 0.3, 0, 1)
+    elif finish == "grain":
+        g = 0.7 * noise((n, n), 12 * k, 11) + 0.3 * noise((n, n), 3 * k, 12)
+        shade = 1.0 + 0.09 * g - 0.08 * np.clip(r / 1.414, 0, 1) ** 2
+    elif finish == "brushed":
+        # strokes along each arm: noise across the arm (f), stretched along it (r)
+        across = f * 28
+        streak = np.interp(across % 28, np.arange(29), np.random.default_rng(13).normal(0, 1, 29))
+        shade = 1.0 + 0.045 * streak + 0.02 * noise((n, n), 6 * k, 14) - 0.06 * np.clip(r / 1.414, 0, 1) ** 2
+    rgb = np.clip(rgb * shade[..., None], 0, 255)
+    ink = np.clip(line + 0.5 - dist, 0, 1)
+    ink = np.maximum(ink, np.clip(1 - r / 0.03, 0, 1))  # the seven lines meet in a small dot
+    rgb = rgb * (1 - ink[..., None])
+    out = Image.fromarray(rgb.round().clip(0, 255).astype(np.uint8), "RGB")
+    return out.resize((size, size), Image.Resampling.LANCZOS).convert("RGBA")
+
+
 def swirl(variant: str, size: int = BIG) -> Image.Image:
     """Opaque square: the school colours twisted into a vortex, cut into crystal facets with lit edges."""
     cfg = VARIANTS[variant]
+    if cfg.get("segments"):
+        return segments(cfg["turns"], size, cfg.get("finish", "flat"))
     k = 2  # supersample
     n = size * k
     ys, xs = np.mgrid[0:n, 0:n] + 0.5
@@ -206,11 +272,11 @@ def lettering(font_path: Path, size: int = BIG) -> Image.Image:
 
     fill = mask()
     outline = mask(width=stroke)
-    shadow = mask(size * 0.012, size * 0.022, stroke + size // 80).filter(ImageFilter.GaussianBlur(size * 0.018))
+    shadow = mask(size * 0.012, size * 0.022, stroke + size // 80).filter(ImageFilter.GaussianBlur(size * 0.008))
     g = np.clip((np.arange(size) - (oy + t + stroke)) / max(1, h - 2 * stroke), 0, 1)[:, None, None]
     gold = np.broadcast_to(np.array(GOLD_TOP) * (1 - g) + np.array(GOLD_BOTTOM) * g, (size, size, 3))
     out = np.zeros((size, size, 4))
-    out[..., 3:] = np.asarray(shadow, float)[..., None] / 255 * 0.9
+    out[..., 3:] = np.asarray(shadow, float)[..., None] / 255 * 0.5
     oa = np.asarray(outline, float)[..., None] / 255
     out[..., :3] = out[..., :3] * (1 - oa) + np.array([20, 10, 4]) * oa
     out[..., 3:] = np.maximum(out[..., 3:], oa)
@@ -335,6 +401,7 @@ def main() -> None:
     sub = ap.add_subparsers(dest="cmd", required=True)
     s = sub.add_parser("samples")
     s.add_argument("out", type=Path)
+    s.add_argument("--only", nargs="+", choices=sorted(VARIANTS), help="just these variants")
     b = sub.add_parser("build")
     b.add_argument("variant", choices=sorted(VARIANTS))
     args = ap.parse_args()
@@ -342,7 +409,7 @@ def main() -> None:
     if args.cmd == "samples":
         out = args.out
         out.mkdir(parents=True, exist_ok=True)
-        sets = {v: icons(v, font) for v in VARIANTS}
+        sets = {v: icons(v, font) for v in (args.only or VARIANTS)}
         for v, ims in sets.items():
             for key, im in ims.items():
                 im.save(out / f"{v}-{key}.png")
