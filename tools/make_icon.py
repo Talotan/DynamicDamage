@@ -52,10 +52,15 @@ SCHOOLS = [
 #   finish    for segments: "flat" (bare), "soft" (one soft light from the top left), "enamel" (each segment gently
 #             domed, like a cloisonne badge), "grain" (flat, with a faint painted grain), "brushed" (faint strokes
 #             running along each arm)
+#   tone      (value, saturation) for segments: darken each colour to `value` of its brightness and close `saturation`
+#             of the gap to full saturation, so the pale ones (holy, frost, arcane) deepen instead of greying
 VARIANTS = {
     "flat": {"turns": 0.36, "segments": True, "finish": "flat"},
     "soft": {"turns": 0.36, "segments": True, "finish": "soft"},
     "enamel": {"turns": 0.36, "segments": True, "finish": "enamel"},
+    "enamel-deep": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.84, 0.22)},
+    "enamel-dark": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.72, 0.32)},
+    "enamel-darker": {"turns": 0.36, "segments": True, "finish": "enamel", "tone": (0.60, 0.38)},
     "grain": {"turns": 0.36, "segments": True, "finish": "grain"},
     "brushed": {"turns": 0.36, "segments": True, "finish": "brushed"},
     "glass": {"turns": 1.0, "facets": 0, "warp": False, "flat": 0.0},
@@ -113,7 +118,16 @@ def noise(shape: tuple[int, int], cell: int, seed: int) -> np.ndarray:
     return np.asarray(im.resize((w, h), Image.Resampling.BICUBIC), float) / 127.5 - 1
 
 
-def segments(turns: float, size: int = BIG, finish: str = "flat") -> Image.Image:
+def toned(value: float, sat: float) -> np.ndarray:
+    """The school colours (0..255), darkened and deepened: richer, less candy, closer to the game's painted art."""
+    out = []
+    for _, rgb in SCHOOLS:
+        h, s, v = colorsys.rgb_to_hsv(*rgb)
+        out.append(colorsys.hsv_to_rgb(h, s + (1 - s) * sat, v * value))
+    return np.array(out) * 255
+
+
+def segments(turns: float, size: int = BIG, finish: str = "flat", tone: tuple[float, float] = (1.0, 0.0)) -> Image.Image:
     """Opaque square: seven segments, one per school, curling gently from the centre, split by thin black lines.
     The finish adds at most a light touch of shading or texture; the colours stay flat at a glance."""
     k = 3  # supersample
@@ -124,7 +138,7 @@ def segments(turns: float, size: int = BIG, finish: str = "flat") -> Image.Image
     # a curl: the angle shifts linearly with radius, so each boundary bends gently from the centre to the edge
     pos = ((np.arctan2(y, x) / (2 * math.pi) + turns * r + 0.25) % 1.0) * len(SCHOOLS)
     idx = np.floor(pos).astype(int) % len(SCHOOLS)
-    cols = np.array([c for _, c in SCHOOLS]) * 255
+    cols = toned(*tone)
     rgb = cols[idx]
     # distance to the nearest boundary in pixels: band distance over the gradient of pos
     f = pos - np.floor(pos)
@@ -163,7 +177,7 @@ def swirl(variant: str, size: int = BIG) -> Image.Image:
     """Opaque square: the school colours twisted into a vortex, cut into crystal facets with lit edges."""
     cfg = VARIANTS[variant]
     if cfg.get("segments"):
-        return segments(cfg["turns"], size, cfg.get("finish", "flat"))
+        return segments(cfg["turns"], size, cfg.get("finish", "flat"), cfg.get("tone", (1.0, 0.0)))
     k = 2  # supersample
     n = size * k
     ys, xs = np.mgrid[0:n, 0:n] + 0.5
